@@ -26,6 +26,7 @@ const app = next({ dev, hostname, port });
 const handler = app.getRequestHandler();
 
 const rooms = new Map<string, RoomState>();
+const roomTimers = new Map<string, NodeJS.Timeout>();
 const leaderboard = new Map<string, LeaderboardEntry>();
 
 function generateRoomCode(): string {
@@ -43,6 +44,96 @@ function getTopLeaderboard(): LeaderboardEntry[] {
     .slice(0, 8);
 }
 
+function clearRoomTimer(code: string): void {
+  const timer = roomTimers.get(code);
+  if (timer) {
+    clearInterval(timer);
+    roomTimers.delete(code);
+  }
+}
+
+function finalizeMatch(io: Server, room: RoomState): void {
+  clearRoomTimer(room.code);
+  room.status = "finished";
+
+  if (room.players.length > 0) {
+    const sorted = [...room.players].sort(
+      (a, b) => b.totalScore - a.totalScore || b.peakHuss - a.peakHuss
+    );
+    const winner = sorted[0];
+    room.winnerId = winner.id;
+
+    for (const player of room.players) {
+      if (player.id === winner.id) {
+        player.streak += 1;
+      } else {
+        player.streak = 0;
+      }
+
+      const key = player.nickname.toLowerCase();
+      const existing = leaderboard.get(key);
+      leaderboard.set(key, {
+        nickname: player.nickname,
+        peakHuss: Math.max(existing?.peakHuss ?? 0, player.peakHuss),
+        bestStreak: Math.max(existing?.bestStreak ?? 0, player.streak),
+        wins: (existing?.wins ?? 0) + (player.id === winner.id ? 1 : 0),
+      });
+    }
+  }
+
+  io.to(room.code).emit("room:state", room);
+  io.emit("leaderboard:update", getTopLeaderboard());
+}
+
+function startMatchLoop(io: Server, room: RoomState): void {
+  clearRoomTimer(room.code);
+
+  room.status = "countdown";
+  room.countdownRemaining = 3;
+  room.timeRemaining = room.roundSeconds;
+  room.winnerId = null;
+
+  for (const player of room.players) {
+    player.hussMeter = 0;
+    player.totalScore = 0;
+    player.peakHuss = 0;
+    player.audioIntensity = 0;
+    player.motionIntensity = 0;
+  }
+
+  io.to(room.code).emit("room:state", room);
+
+  const timer = setInterval(() => {
+    const activeRoom = rooms.get(room.code);
+    if (!activeRoom) {
+      clearRoomTimer(room.code);
+      return;
+    }
+
+    if (activeRoom.status === "countdown") {
+      activeRoom.countdownRemaining -= 1;
+      if (activeRoom.countdownRemaining <= 0) {
+        activeRoom.status = "playing";
+        activeRoom.countdownRemaining = 0;
+      }
+      io.to(activeRoom.code).emit("room:state", activeRoom);
+      return;
+    }
+
+    if (activeRoom.status === "playing") {
+      activeRoom.timeRemaining -= 1;
+      if (activeRoom.timeRemaining <= 0) {
+        activeRoom.timeRemaining = 0;
+        finalizeMatch(io, activeRoom);
+        return;
+      }
+      io.to(activeRoom.code).emit("room:state", activeRoom);
+    }
+  }, 1000);
+
+  roomTimers.set(room.code, timer);
+}
+
 app.prepare().then(() => {
   const httpServer = createServer(handler);
   const io = new Server(httpServer, {
@@ -55,10 +146,14 @@ app.prepare().then(() => {
   io.on("connection", (socket) => {
     socket.emit("leaderboard:update", getTopLeaderboard());
 
+    socket.on("leaderboard:get", () => {
+      socket.emit("leaderboard:update", getTopLeaderboard());
+    });
+
     socket.on(
       "room:create",
       (
-        payload: { nickname: string; mode?: GameMode },
+        payload: { nickname: string; mode?: GameMode; streak?: number },
         callback?: (res: { ok: boolean; code?: string; error?: string }) => void
       ) => {
         const mode: GameMode = payload.mode ?? "1v1";
@@ -78,7 +173,7 @@ app.prepare().then(() => {
           peakHuss: 0,
           audioIntensity: 0,
           motionIntensity: 0,
-          streak: 0,
+          streak: Math.max(0, Math.floor(payload.streak ?? 0)),
         };
 
         const room: RoomState = {
@@ -86,6 +181,7 @@ app.prepare().then(() => {
           mode,
           status: "lobby",
           roundSeconds: defaultRoundSeconds,
+          countdownRemaining: 3,
           timeRemaining: defaultRoundSeconds,
           players: [host],
           winnerId: null,
@@ -101,13 +197,18 @@ app.prepare().then(() => {
     socket.on(
       "room:join",
       (
-        payload: { code: string; nickname: string },
+        payload: { code: string; nickname: string; streak?: number },
         callback?: (res: { ok: boolean; error?: string }) => void
       ) => {
         const code = payload.code.trim().toUpperCase();
         const room = rooms.get(code);
         if (!room) {
           callback?.({ ok: false, error: "Room not found. Check the code and try again." });
+          return;
+        }
+
+        if (room.status !== "lobby" && !room.players.some((p) => p.id === socket.id)) {
+          callback?.({ ok: false, error: "Match already in progress." });
           return;
         }
 
@@ -132,7 +233,7 @@ app.prepare().then(() => {
             peakHuss: 0,
             audioIntensity: 0,
             motionIntensity: 0,
-            streak: 0,
+            streak: Math.max(0, Math.floor(payload.streak ?? 0)),
           });
         }
 
@@ -143,15 +244,19 @@ app.prepare().then(() => {
     );
 
     socket.on("room:get", (code: string) => {
-      const room = rooms.get(code.trim().toUpperCase());
-      if (room) {
-        socket.emit("room:state", room);
+      const cleaned = code.trim().toUpperCase();
+      const room = rooms.get(cleaned);
+      if (!room) {
+        socket.emit("room:error", { message: `Room ${cleaned} does not exist.` });
+        return;
       }
+      socket.join(cleaned);
+      socket.emit("room:state", room);
     });
 
     socket.on("player:ready", (payload: { code: string; ready: boolean }) => {
       const room = rooms.get(payload.code.trim().toUpperCase());
-      if (!room) return;
+      if (!room || room.status !== "lobby") return;
 
       const player = room.players.find((p) => p.id === socket.id);
       if (player) {
@@ -160,9 +265,64 @@ app.prepare().then(() => {
       }
     });
 
-    socket.on("huss:telemetry", (payload: HussTelemetryPayload) => {
+    socket.on(
+      "match:start",
+      (
+        payload: { code: string },
+        callback?: (res: { ok: boolean; error?: string }) => void
+      ) => {
+        const room = rooms.get(payload.code.trim().toUpperCase());
+        if (!room) {
+          callback?.({ ok: false, error: "Room not found." });
+          return;
+        }
+
+        const requester = room.players.find((p) => p.id === socket.id);
+        if (!requester?.isHost) {
+          callback?.({ ok: false, error: "Only the host can start the match." });
+          return;
+        }
+
+        if (room.players.length < 2) {
+          callback?.({ ok: false, error: "Need 2 players to start a 1v1 match." });
+          return;
+        }
+
+        if (room.status !== "lobby") {
+          callback?.({ ok: false, error: "Match already started." });
+          return;
+        }
+
+        startMatchLoop(io, room);
+        callback?.({ ok: true });
+      }
+    );
+
+    socket.on("match:rematch", (payload: { code: string }) => {
       const room = rooms.get(payload.code.trim().toUpperCase());
       if (!room) return;
+
+      clearRoomTimer(room.code);
+      room.status = "lobby";
+      room.countdownRemaining = 3;
+      room.timeRemaining = room.roundSeconds;
+      room.winnerId = null;
+
+      for (const player of room.players) {
+        player.ready = false;
+        player.hussMeter = 0;
+        player.totalScore = 0;
+        player.peakHuss = 0;
+        player.audioIntensity = 0;
+        player.motionIntensity = 0;
+      }
+
+      io.to(room.code).emit("room:state", room);
+    });
+
+    socket.on("huss:telemetry", (payload: HussTelemetryPayload) => {
+      const room = rooms.get(payload.code.trim().toUpperCase());
+      if (!room || room.status !== "playing") return;
 
       const player = room.players.find((p) => p.id === socket.id);
       if (!player) return;
@@ -170,8 +330,8 @@ app.prepare().then(() => {
       player.hussMeter = Math.max(0, Math.min(100, payload.hussMeter));
       player.totalScore = Math.max(0, Math.round(payload.totalScore));
       player.peakHuss = Math.max(player.peakHuss, Math.round(player.hussMeter));
-      player.audioIntensity = payload.audioIntensity;
-      player.motionIntensity = payload.motionIntensity;
+      player.audioIntensity = Math.max(0, Math.min(1, payload.audioIntensity));
+      player.motionIntensity = Math.max(0, Math.min(1, payload.motionIntensity));
 
       io.to(room.code).emit("room:state", room);
     });
@@ -182,10 +342,16 @@ app.prepare().then(() => {
         if (idx !== -1) {
           room.players.splice(idx, 1);
           if (room.players.length === 0) {
+            clearRoomTimer(code);
             rooms.delete(code);
           } else {
             if (!room.players.some((p) => p.isHost)) {
               room.players[0].isHost = true;
+            }
+            if (room.status !== "lobby" && room.players.length < 2) {
+              clearRoomTimer(code);
+              room.status = "lobby";
+              room.timeRemaining = room.roundSeconds;
             }
             io.to(code).emit("room:state", room);
           }

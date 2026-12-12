@@ -4,26 +4,36 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Lock, Swords, Users } from "lucide-react";
-
-function generateMockRoomCode(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 6; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
-}
+import { getSocket } from "@/lib/socket/client";
+import { loadLocalStreak } from "@/lib/settings";
 
 export default function PlayPage() {
   const router = useRouter();
   const [nickname, setNickname] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const handleCreate1v1 = () => {
-    const code = generateMockRoomCode();
-    const playerName = encodeURIComponent(nickname.trim() || "Husser 1");
-    router.push(`/room/${code}?name=${playerName}&role=host`);
+    setError(null);
+    setBusy(true);
+    const socket = getSocket();
+    socket.emit(
+      "room:create",
+      {
+        nickname: nickname.trim() || "Husser 1",
+        mode: "1v1",
+        streak: loadLocalStreak(),
+      },
+      (res: { ok: boolean; code?: string; error?: string }) => {
+        setBusy(false);
+        if (!res.ok || !res.code) {
+          setError(res.error ?? "Failed to create room.");
+          return;
+        }
+        router.push(`/room/${res.code}`);
+      }
+    );
   };
 
   const handleJoinRoom = (e: React.FormEvent) => {
@@ -35,8 +45,24 @@ export default function PlayPage() {
     }
 
     setError(null);
-    const playerName = encodeURIComponent(nickname.trim() || "Challenger");
-    router.push(`/room/${cleaned}?name=${playerName}&role=guest`);
+    setBusy(true);
+    const socket = getSocket();
+    socket.emit(
+      "room:join",
+      {
+        code: cleaned,
+        nickname: nickname.trim() || "Challenger",
+        streak: loadLocalStreak(),
+      },
+      (res: { ok: boolean; error?: string }) => {
+        setBusy(false);
+        if (!res.ok) {
+          setError(res.error ?? "Could not join room.");
+          return;
+        }
+        router.push(`/room/${cleaned}`);
+      }
+    );
   };
 
   return (
@@ -82,10 +108,11 @@ export default function PlayPage() {
           </div>
           <button
             type="button"
+            disabled={busy}
             onClick={handleCreate1v1}
-            className="mt-5 w-full rounded-xl bg-gradient-to-r from-orange-500 to-red-600 px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110"
+            className="mt-5 w-full rounded-xl bg-gradient-to-r from-orange-500 to-red-600 px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-50"
           >
-            Create 1v1 Room
+            {busy ? "Creating..." : "Create 1v1 Room"}
           </button>
         </div>
 
@@ -133,9 +160,10 @@ export default function PlayPage() {
           />
           <button
             type="submit"
-            className="rounded-xl bg-zinc-100 px-6 py-3 text-sm font-bold text-zinc-950 transition hover:bg-white"
+            disabled={busy}
+            className="rounded-xl bg-zinc-100 px-6 py-3 text-sm font-bold text-zinc-950 transition hover:bg-white disabled:opacity-50"
           >
-            Join Room
+            {busy ? "Joining..." : "Join Room"}
           </button>
         </div>
         {error && <p className="text-xs font-medium text-red-400">{error}</p>}

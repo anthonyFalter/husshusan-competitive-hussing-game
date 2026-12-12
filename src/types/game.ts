@@ -22,6 +22,7 @@ export interface RoomState {
   mode: GameMode;
   status: RoomStatus;
   roundSeconds: number;
+  countdownRemaining: number;
   timeRemaining: number;
   players: PlayerState[];
   winnerId: string | null;

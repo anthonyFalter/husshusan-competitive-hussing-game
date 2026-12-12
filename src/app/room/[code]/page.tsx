@@ -1,34 +1,229 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
-import { ArrowLeft, Check, Copy, Flame, Play, RotateCcw, Trophy } from "lucide-react";
+import { useParams } from "next/navigation";
+import {
+  ArrowLeft,
+  Camera,
+  Check,
+  Copy,
+  Flame,
+  Play,
+  RotateCcw,
+  Trophy,
+} from "lucide-react";
 import { HussMeter } from "@/components/HussMeter";
-import { CompactLeaderboard } from "@/components/CompactLeaderboard";
-import type { LeaderboardEntry } from "@/types/game";
-
-type RoomView = "lobby" | "match" | "results";
-
-const MOCK_LEADERBOARD: LeaderboardEntry[] = [
-  { nickname: "TurboHusser", peakHuss: 98, bestStreak: 5, wins: 7 },
-  { nickname: "LoudArm99", peakHuss: 91, bestStreak: 3, wins: 4 },
-  { nickname: "HussMaster", peakHuss: 84, bestStreak: 2, wins: 3 },
-];
+import { LiveLeaderboard } from "@/components/LiveLeaderboard";
+import { HussAudioAnalyzer } from "@/lib/audio/hussAudioAnalyzer";
+import { computeCombinedHussRate, nextHussMeterValue } from "@/lib/game/hussScoring";
+import { loadSettings, saveLocalStreak } from "@/lib/settings";
+import { getSocket } from "@/lib/socket/client";
+import { HussPoseTracker } from "@/lib/vision/poseTracker";
+import type { RoomState } from "@/types/game";
 
 export default function RoomPage() {
   const params = useParams<{ code: string }>();
-  const searchParams = useSearchParams();
-  const code = (params.code ?? "HUSS42").toUpperCase();
-  const playerName = searchParams.get("name") || "Husser 1";
+  const code = (params.code ?? "").toUpperCase();
 
-  const [view, setView] = useState<RoomView>("lobby");
+  const [room, setRoom] = useState<RoomState | null>(null);
+  const [socketId, setSocketId] = useState<string | null>(null);
+  const [roomError, setRoomError] = useState<string | null>(null);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [cvReady, setCvReady] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioRef = useRef<HussAudioAnalyzer | null>(null);
+  const poseRef = useRef<HussPoseTracker | null>(null);
+  const meterRef = useRef(0);
+  const scoreRef = useRef(0);
+
+  // Connect to room via Socket.IO
+  useEffect(() => {
+    const socket = getSocket();
+    setSocketId(socket.id ?? null);
+
+    const onConnect = () => {
+      setSocketId(socket.id ?? null);
+      socket.emit("room:get", code);
+    };
+
+    const onRoomState = (nextState: RoomState) => {
+      setRoomError(null);
+      setRoom(nextState);
+    };
+
+    const onRoomError = (payload: { message: string }) => {
+      setRoomError(payload.message);
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("room:state", onRoomState);
+    socket.on("room:error", onRoomError);
+    socket.emit("room:get", code);
+
+    return () => {
+      socket.off("connect", onConnect);
+      socket.off("room:state", onRoomState);
+      socket.off("room:error", onRoomError);
+    };
+  }, [code]);
+
+  // Initialize local camera + microphone + MediaPipe Pose
+  useEffect(() => {
+    let cancelled = false;
+
+    async function setupMedia() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 360 } },
+          audio: true,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          await videoRef.current.play().catch(() => {});
+        }
+
+        const settings = loadSettings();
+        const gain = 1 + (settings.micSensitivity / 100) * 2.5;
+        const audioAnalyzer = new HussAudioAnalyzer({
+          noiseFloor: settings.noiseFloor,
+          gain,
+        });
+        await audioAnalyzer.attachStream(stream);
+        audioRef.current = audioAnalyzer;
+
+        const poseTracker = new HussPoseTracker();
+        await poseTracker.init();
+        if (!cancelled) {
+          poseRef.current = poseTracker;
+          setCvReady(true);
+        } else {
+          poseTracker.dispose();
+        }
+      } catch {
+        if (!cancelled) {
+          setMediaError(
+            "Camera or microphone permission denied. Enable both in browser settings to huss."
+          );
+        }
+      }
+    }
+
+    setupMedia();
+
+    return () => {
+      cancelled = true;
+      audioRef.current?.stop();
+      audioRef.current = null;
+      poseRef.current?.dispose();
+      poseRef.current = null;
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    };
+  }, []);
+
+  // Re-attach stream when video element mounts/updates
+  useEffect(() => {
+    if (videoRef.current && streamRef.current && videoRef.current.srcObject !== streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      void videoRef.current.play().catch(() => {});
+    }
+  }, [room?.status]);
+
+  // Persist local win streak when match finishes
+  useEffect(() => {
+    if (room?.status !== "finished" || !socketId) return;
+    const me = room.players.find((p) => p.id === socketId);
+    if (me) {
+      saveLocalStreak(me.streak);
+    }
+  }, [room?.status, room?.players, socketId]);
+
+  // Real-time scoring & telemetry loop during "playing"
+  useEffect(() => {
+    if (room?.status !== "playing") return;
+
+    meterRef.current = 0;
+    scoreRef.current = 0;
+
+    const socket = getSocket();
+    let rafId = 0;
+    let lastFrameMs = performance.now();
+    let lastEmitMs = 0;
+
+    const tick = (nowMs: number) => {
+      const dt = Math.min(0.1, Math.max(0.008, (nowMs - lastFrameMs) / 1000));
+      lastFrameMs = nowMs;
+
+      const audioIntensity = audioRef.current?.sampleIntensity() ?? 0;
+      const motionIntensity =
+        videoRef.current && poseRef.current
+          ? poseRef.current.detectMotionIntensity(videoRef.current, nowMs)
+          : 0;
+
+      const combinedRate = computeCombinedHussRate({
+        audioIntensity,
+        motionIntensity,
+      });
+
+      meterRef.current = nextHussMeterValue(meterRef.current, combinedRate, dt);
+      scoreRef.current += combinedRate * 100 * dt;
+
+      if (nowMs - lastEmitMs >= 65) {
+        lastEmitMs = nowMs;
+        socket.emit("huss:telemetry", {
+          code,
+          hussMeter: meterRef.current,
+          totalScore: scoreRef.current,
+          audioIntensity,
+          motionIntensity,
+        });
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [room?.status, code]);
 
   const copyCode = async () => {
     await navigator.clipboard.writeText(code);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
+  };
+
+  const me = room?.players.find((p) => p.id === socketId);
+  const winner = room?.players.find((p) => p.id === room.winnerId);
+
+  const toggleReady = () => {
+    if (!me) return;
+    getSocket().emit("player:ready", { code, ready: !me.ready });
+  };
+
+  const startMatch = () => {
+    getSocket().emit(
+      "match:start",
+      { code },
+      (res: { ok: boolean; error?: string }) => {
+        if (!res.ok && res.error) {
+          setRoomError(res.error);
+        }
+      }
+    );
+  };
+
+  const requestRematch = () => {
+    getSocket().emit("match:rematch", { code });
   };
 
   return (
@@ -39,7 +234,7 @@ export default function RoomPage() {
           className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-zinc-100"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Modes
+          Leave Room
         </Link>
 
         <div className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5">
@@ -61,132 +256,51 @@ export default function RoomPage() {
           </button>
         </div>
 
-        {/* UI-only view switcher so collaborators can preview every room stage */}
-        <div className="flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 p-1 text-xs">
-          {(["lobby", "match", "results"] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setView(tab)}
-              className={`rounded-lg px-3 py-1.5 font-semibold capitalize transition ${
-                view === tab
-                  ? "bg-orange-500 text-white"
-                  : "text-zinc-400 hover:text-zinc-100"
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
+        <div className="text-xs text-zinc-400">
+          CV: {cvReady ? <span className="text-emerald-400">Ready</span> : "Loading..."}
         </div>
       </header>
 
-      {view === "lobby" && (
-        <section className="flex flex-col gap-6">
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-zinc-100">{playerName} (You)</span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/20 px-2.5 py-0.5 text-xs font-bold text-orange-300">
-                  <Flame className="h-3.5 w-3.5" />3 STREAK
-                </span>
-              </div>
-              <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-zinc-700 bg-zinc-950 text-xs text-zinc-500">
-                Camera + Mic Preview Placeholder
-              </div>
-              <span className="text-xs text-emerald-400">Ready</span>
-            </div>
-
-            <div className="flex flex-col gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-zinc-100">Opponent (Placeholder)</span>
-                <span className="text-xs text-zinc-500">1v1 Duos</span>
-              </div>
-              <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-zinc-700 bg-zinc-950 text-xs text-zinc-500">
-                Opponent Camera Placeholder
-              </div>
-              <span className="text-xs text-zinc-400">Waiting / Ready</span>
-            </div>
-          </div>
-
-          <div className="flex justify-center">
-            <button
-              type="button"
-              onClick={() => setView("match")}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-red-600 px-8 py-3 text-sm font-bold text-white transition hover:brightness-110"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              Start Match (Preview)
-            </button>
-          </div>
-        </section>
+      {roomError && (
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-center text-sm text-red-300">
+          {roomError}{" "}
+          <Link href="/play" className="underline">
+            Return to Mode Select
+          </Link>
+        </div>
       )}
 
-      {view === "match" && (
-        <section className="flex flex-col gap-6">
-          <div className="flex items-center justify-center">
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-6 py-2 font-mono text-xl font-black text-zinc-100">
-              00:20
-            </div>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
-              <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-zinc-700 bg-zinc-950 text-xs text-zinc-500">
-                Player 1 Webcam + Arm Tracking Placeholder
-              </div>
-              <HussMeter
-                nickname={playerName}
-                value={72}
-                streak={3}
-                audioIntensity={0.75}
-                motionIntensity={0.68}
-              />
-            </div>
-
-            <div className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
-              <div className="flex aspect-video items-center justify-center rounded-xl border border-dashed border-zinc-700 bg-zinc-950 text-xs text-zinc-500">
-                Player 2 Webcam + Arm Tracking Placeholder
-              </div>
-              <HussMeter
-                nickname="Opponent"
-                value={88}
-                streak={2}
-                audioIntensity={0.85}
-                motionIntensity={0.9}
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-center">
-            <button
-              type="button"
-              onClick={() => setView("results")}
-              className="rounded-xl border border-zinc-700 bg-zinc-800 px-6 py-2.5 text-sm font-semibold text-zinc-100 hover:bg-zinc-700"
-            >
-              End Match (Preview Results)
-            </button>
-          </div>
-        </section>
+      {mediaError && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200">
+          {mediaError}
+        </div>
       )}
 
-      {view === "results" && (
+      {!room ? (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-8 text-center text-sm text-zinc-400">
+          Connecting to room <span className="font-mono text-zinc-200">{code}</span>...
+        </div>
+      ) : room.status === "finished" ? (
         <section className="mx-auto flex w-full max-w-xl flex-col items-center gap-6">
           <div className="flex w-full flex-col items-center gap-2 rounded-2xl border border-orange-500/40 bg-zinc-900/70 p-6 text-center">
             <Trophy className="h-8 w-8 text-amber-400" />
             <h2 className="text-2xl font-black text-zinc-100">
-              {playerName} Wins!
+              {winner ? `${winner.nickname} Wins!` : "Match Finished"}
             </h2>
-            <p className="text-xs text-zinc-400">
-              Streak: 4 Wins • Peak Huss: 94%
-            </p>
+            {winner && (
+              <p className="text-xs text-zinc-400">
+                Score: {winner.totalScore} • Peak Huss: {winner.peakHuss}% • Streak:{" "}
+                {winner.streak}
+              </p>
+            )}
           </div>
 
-          <CompactLeaderboard entries={MOCK_LEADERBOARD} />
+          <LiveLeaderboard />
 
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => setView("lobby")}
+              onClick={requestRematch}
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-red-600 px-5 py-2.5 text-sm font-bold text-white"
             >
               <RotateCcw className="h-4 w-4" />
@@ -205,6 +319,118 @@ export default function RoomPage() {
               Main Menu
             </Link>
           </div>
+        </section>
+      ) : (
+        <section className="flex flex-col gap-6">
+          {(room.status === "countdown" || room.status === "playing") && (
+            <div className="flex items-center justify-center">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-6 py-2 font-mono text-2xl font-black text-orange-400">
+                {room.status === "countdown"
+                  ? room.countdownRemaining > 0
+                    ? `GET READY: ${room.countdownRemaining}`
+                    : "HUSS!"
+                  : `00:${String(room.timeRemaining).padStart(2, "0")}`}
+              </div>
+            </div>
+          )}
+
+          <div className="grid gap-6 md:grid-cols-2">
+            {room.players.map((player) => {
+              const isMe = player.id === socketId;
+              return (
+                <div
+                  key={player.id}
+                  className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-zinc-200">
+                      {player.nickname} {isMe ? "(You)" : ""}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {player.streak >= 2 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/20 px-2 py-0.5 font-bold text-orange-300">
+                          <Flame className="h-3 w-3" />
+                          {player.streak}
+                        </span>
+                      )}
+                      {room.status === "lobby" && (
+                        <span
+                          className={
+                            player.ready ? "text-emerald-400" : "text-zinc-500"
+                          }
+                        >
+                          {player.ready ? "Ready" : "Not Ready"}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {isMe ? (
+                    <video
+                      ref={videoRef}
+                      muted
+                      playsInline
+                      className="aspect-video w-full -scale-x-100 rounded-xl border border-zinc-800 bg-zinc-950 object-cover"
+                    />
+                  ) : (
+                    <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-950 text-xs text-zinc-500">
+                      <Camera className="h-5 w-5" />
+                      <span>Opponent Live Telemetry</span>
+                    </div>
+                  )}
+
+                  <HussMeter
+                    nickname={player.nickname}
+                    value={player.hussMeter}
+                    streak={player.streak}
+                    audioIntensity={player.audioIntensity}
+                    motionIntensity={player.motionIntensity}
+                  />
+                </div>
+              );
+            })}
+
+            {room.players.length < 2 && (
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/20 p-8 text-center">
+                <p className="text-sm font-semibold text-zinc-300">
+                  Waiting for Opponent...
+                </p>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Share room code{" "}
+                  <span className="font-mono text-orange-400">{code}</span> to
+                  start the 1v1 duel.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {room.status === "lobby" && me && (
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={toggleReady}
+                className={`rounded-xl px-6 py-2.5 text-sm font-bold transition ${
+                  me.ready
+                    ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : "border border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700"
+                }`}
+              >
+                {me.ready ? "Ready!" : "Mark Ready"}
+              </button>
+
+              {me.isHost && (
+                <button
+                  type="button"
+                  disabled={room.players.length < 2}
+                  onClick={startMatch}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-red-600 px-8 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  Start Match
+                </button>
+              )}
+            </div>
+          )}
         </section>
       )}
     </main>
