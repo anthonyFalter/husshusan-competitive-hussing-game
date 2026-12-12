@@ -475,7 +475,7 @@ export class MqttSocketClient {
     this.client?.publish(
       `${topicBase(this.hostRoom.code)}/state`,
       JSON.stringify({ type: "room:state", room: snapshot } satisfies HostToGuestMessage),
-      { qos: 0 }
+      { qos: snapshot.status === "playing" ? 0 : 1 }
     );
   }
 
