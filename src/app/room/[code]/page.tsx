@@ -35,8 +35,10 @@ export default function RoomPage() {
   const [socketId, setSocketId] = useState<string | null>(null);
   const [roomError, setRoomError] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
+  const [mediaReady, setMediaReady] = useState(false);
   const [cvReady, setCvReady] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [remoteFrames, setRemoteFrames] = useState<Record<string, string>>({});
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -90,15 +92,25 @@ export default function RoomPage() {
       setRoomError(payload.message);
     };
 
+    const onVideoFrame = (payload: { playerId: string; frame: string }) => {
+      if (!payload?.playerId || !payload?.frame) return;
+      setRemoteFrames((prev) => ({
+        ...prev,
+        [payload.playerId]: payload.frame,
+      }));
+    };
+
     socket.on("connect", onConnect);
     socket.on("room:state", onRoomState);
     socket.on("room:error", onRoomError);
+    socket.on("video:frame", onVideoFrame);
     socket.emit("room:get", code);
 
     return () => {
       socket.off("connect", onConnect);
       socket.off("room:state", onRoomState);
       socket.off("room:error", onRoomError);
+      socket.off("video:frame", onVideoFrame);
     };
   }, [code]);
 
@@ -118,6 +130,7 @@ export default function RoomPage() {
         }
 
         streamRef.current = stream;
+        setMediaReady(true);
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
@@ -168,7 +181,31 @@ export default function RoomPage() {
       videoRef.current.srcObject = streamRef.current;
       void videoRef.current.play().catch(() => {});
     }
-  }, [room?.status]);
+  }, [room?.status, room?.players.length, mediaReady]);
+
+  // Stream compressed local camera frames to opponent
+  useEffect(() => {
+    if (!mediaReady || !room || room.players.length < 2 || room.status === "finished") {
+      return;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 240;
+    canvas.height = 135;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const socket = getSocket();
+    const timer = setInterval(() => {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const frame = canvas.toDataURL("image/jpeg", 0.45);
+      socket.emit("video:frame", { code, frame });
+    }, 150);
+
+    return () => clearInterval(timer);
+  }, [mediaReady, room?.status, room?.players.length, code]);
 
   // Persist local win streak when match finishes
   useEffect(() => {
@@ -401,6 +438,12 @@ export default function RoomPage() {
                       ref={videoRef}
                       muted
                       playsInline
+                      className="aspect-video w-full -scale-x-100 rounded-xl border border-zinc-800 bg-zinc-950 object-cover"
+                    />
+                  ) : remoteFrames[player.id] ? (
+                    <img
+                      src={remoteFrames[player.id]}
+                      alt={`${player.nickname} live camera`}
                       className="aspect-video w-full -scale-x-100 rounded-xl border border-zinc-800 bg-zinc-950 object-cover"
                     />
                   ) : (

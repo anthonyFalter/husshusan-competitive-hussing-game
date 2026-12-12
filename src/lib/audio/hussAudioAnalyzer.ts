@@ -32,6 +32,9 @@ export class HussAudioAnalyzer {
     this.source = this.audioContext.createMediaStreamSource(stream);
     this.source.connect(this.analyser);
     this.dataArray = new Uint8Array(new ArrayBuffer(this.analyser.fftSize));
+    if (this.audioContext.state === "suspended") {
+      await this.audioContext.resume().catch(() => {});
+    }
   }
 
   /**
@@ -39,6 +42,9 @@ export class HussAudioAnalyzer {
    */
   sampleIntensity(): number {
     if (!this.analyser || !this.dataArray) return 0;
+    if (this.audioContext?.state === "suspended") {
+      void this.audioContext.resume().catch(() => {});
+    }
 
     this.analyser.getByteTimeDomainData(this.dataArray);
     let sumSquares = 0;

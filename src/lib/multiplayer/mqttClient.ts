@@ -35,13 +35,15 @@ type GuestToHostMessage =
   | { fromId: string; type: "room:leave" }
   | { fromId: string; type: "player:ready"; payload: { code: string; ready: boolean } }
   | { fromId: string; type: "match:rematch" }
-  | { fromId: string; type: "huss:telemetry"; payload: HussTelemetryPayload };
+  | { fromId: string; type: "huss:telemetry"; payload: HussTelemetryPayload }
+  | { fromId: string; type: "video:frame"; payload: { code: string; frame: string } };
 
 type HostToGuestMessage =
   | { type: "room:join:ack"; ok: boolean; error?: string }
   | { type: "room:state"; room: RoomState }
   | { type: "room:error"; message: string }
-  | { type: "leaderboard:update"; entries: LeaderboardEntry[] };
+  | { type: "leaderboard:update"; entries: LeaderboardEntry[] }
+  | { type: "video:frame"; playerId: string; frame: string };
 
 function generateCode(): string {
   let code = "";
@@ -153,6 +155,11 @@ export class MqttSocketClient {
       case "huss:telemetry": {
         const [payload] = args as [HussTelemetryPayload];
         this.handleTelemetry(payload);
+        break;
+      }
+      case "video:frame": {
+        const [payload] = args as [{ code: string; frame: string }];
+        this.handleVideoFrame(payload);
         break;
       }
     }
@@ -285,6 +292,13 @@ export class MqttSocketClient {
         this.dispatch("room:error", { message: msg.message });
       } else if (msg.type === "leaderboard:update") {
         this.dispatch("leaderboard:update", msg.entries);
+      } else if (msg.type === "video:frame") {
+        if (msg.playerId !== this.clientId) {
+          this.dispatch("video:frame", {
+            playerId: msg.playerId,
+            frame: msg.frame,
+          });
+        }
       }
     }
   }
@@ -392,6 +406,28 @@ export class MqttSocketClient {
         this.lastBroadcastMs = now;
         this.broadcastRoomState();
       }
+      return;
+    }
+
+    if (msg.type === "video:frame") {
+      if (typeof msg.payload?.frame !== "string" || msg.payload.frame.length > 65_000) {
+        return;
+      }
+      if (!this.hostRoom.players.some((p) => p.id === msg.fromId)) return;
+
+      this.dispatch("video:frame", {
+        playerId: msg.fromId,
+        frame: msg.payload.frame,
+      });
+      this.client?.publish(
+        `${topicBase(this.hostRoom.code)}/state`,
+        JSON.stringify({
+          type: "video:frame",
+          playerId: msg.fromId,
+          frame: msg.payload.frame,
+        } satisfies HostToGuestMessage),
+        { qos: 0 }
+      );
     }
   }
 
@@ -799,6 +835,32 @@ export class MqttSocketClient {
       this.publishToHost(this.guestRoomCode, {
         fromId: this.clientId,
         type: "huss:telemetry",
+        payload,
+      });
+    }
+  }
+
+  private handleVideoFrame(payload: { code: string; frame: string }): void {
+    if (!payload?.code || typeof payload.frame !== "string") return;
+    if (payload.frame.length > 65_000) return;
+
+    if (this.hostRoom) {
+      this.client?.publish(
+        `${topicBase(this.hostRoom.code)}/state`,
+        JSON.stringify({
+          type: "video:frame",
+          playerId: this.clientId,
+          frame: payload.frame,
+        } satisfies HostToGuestMessage),
+        { qos: 0 }
+      );
+      return;
+    }
+
+    if (this.guestRoomCode) {
+      this.publishToHost(this.guestRoomCode, {
+        fromId: this.clientId,
+        type: "video:frame",
         payload,
       });
     }

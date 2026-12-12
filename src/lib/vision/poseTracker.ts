@@ -24,14 +24,25 @@ export class HussPoseTracker {
     if (this.landmarker) return;
 
     const vision = await FilesetResolver.forVisionTasks(publicEnv.mediapipeWasmUrl);
-    this.landmarker = await PoseLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath: publicEnv.poseModelUrl,
-        delegate: "GPU",
-      },
-      runningMode: "VIDEO",
-      numPoses: 1,
-    });
+    try {
+      this.landmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: publicEnv.poseModelUrl,
+          delegate: "GPU",
+        },
+        runningMode: "VIDEO",
+        numPoses: 1,
+      });
+    } catch {
+      this.landmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: publicEnv.poseModelUrl,
+          delegate: "CPU",
+        },
+        runningMode: "VIDEO",
+        numPoses: 1,
+      });
+    }
   }
 
   /**
@@ -40,7 +51,12 @@ export class HussPoseTracker {
   detectMotionIntensity(video: HTMLVideoElement, timestampMs: number): number {
     if (!this.landmarker || video.readyState < 2) return 0;
 
-    const result = this.landmarker.detectForVideo(video, timestampMs);
+    let result;
+    try {
+      result = this.landmarker.detectForVideo(video, timestampMs);
+    } catch {
+      return this.smoothedIntensity;
+    }
     const landmarks = result.landmarks?.[0];
     if (!landmarks || landmarks.length < 17) {
       this.smoothedIntensity *= 0.85;

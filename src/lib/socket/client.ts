@@ -68,6 +68,9 @@ class UnifiedMultiplayerClient implements MultiplayerClient {
     socket.on("leaderboard:update", (entries) =>
       this.dispatchLocal("leaderboard:update", entries)
     );
+    socket.on("video:frame", (payload) =>
+      this.dispatchLocal("video:frame", payload)
+    );
 
     let connectErrors = 0;
     socket.on("connect_error", () => {
@@ -117,6 +120,9 @@ class UnifiedMultiplayerClient implements MultiplayerClient {
     peer.on("room:error", (err) => this.dispatchLocal("room:error", err));
     peer.on("leaderboard:update", (entries) =>
       this.dispatchLocal("leaderboard:update", entries)
+    );
+    peer.on("video:frame", (payload) =>
+      this.dispatchLocal("video:frame", payload)
     );
 
     const queued = this.pendingEmits.splice(0, this.pendingEmits.length);

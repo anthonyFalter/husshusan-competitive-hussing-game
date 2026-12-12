@@ -371,6 +371,20 @@ app.prepare().then(() => {
       io.to(room.code).emit("room:state", room);
     });
 
+    socket.on("video:frame", (payload: { code: string; frame: string }) => {
+      if (!payload?.code || typeof payload.frame !== "string") return;
+      if (payload.frame.length > 65_000) return;
+      const cleaned = payload.code.trim().toUpperCase();
+      const room = rooms.get(cleaned);
+      if (!room) return;
+      if (!room.players.some((p) => p.id === socket.id)) return;
+
+      socket.to(cleaned).emit("video:frame", {
+        playerId: socket.id,
+        frame: payload.frame,
+      });
+    });
+
     socket.on("disconnect", () => {
       for (const [code, room] of rooms.entries()) {
         const idx = room.players.findIndex((p) => p.id === socket.id);
