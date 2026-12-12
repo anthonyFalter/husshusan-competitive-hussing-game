@@ -233,7 +233,7 @@ export default function RoomPage() {
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const frame = canvas.toDataURL("image/jpeg", 0.45);
       socket.emit("video:frame", { code, frame });
-    }, 150);
+    }, 250);
 
     return () => clearInterval(timer);
   }, [mediaReady, room?.status, room?.players.length, code]);
@@ -280,7 +280,7 @@ export default function RoomPage() {
       meterRef.current = nextHussMeterValue(meterRef.current, combinedRate, dt);
       scoreRef.current += combinedRate * 100 * dt;
 
-      if (nowMs - lastEmitMs >= 65) {
+      if (nowMs - lastEmitMs >= 100) {
         lastEmitMs = nowMs;
         setLocalTelemetry({
           hussMeter: meterRef.current,

@@ -26,7 +26,10 @@ class UnifiedMultiplayerClient implements MultiplayerClient {
   constructor() {
     if (typeof window === "undefined") return;
 
-    const explicitUrl = publicEnv.explicitSocketUrl.trim();
+    let explicitUrl = publicEnv.explicitSocketUrl.trim();
+    if (window.location.protocol === "https:" && explicitUrl.startsWith("http://")) {
+      explicitUrl = `https://${explicitUrl.slice("http://".length)}`;
+    }
     const url = explicitUrl || window.location.origin;
     const socket = io(url, {
       autoConnect: true,
