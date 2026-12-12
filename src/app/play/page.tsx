@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Lock, Swords, Users } from "lucide-react";
 import { getSocket } from "@/lib/socket/client";
-import { loadLocalStreak } from "@/lib/settings";
+import { loadLocalStreak, loadNickname, saveNickname } from "@/lib/settings";
 
 export default function PlayPage() {
   const router = useRouter();
@@ -14,14 +14,22 @@ export default function PlayPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    const saved = loadNickname();
+    if (saved) setNickname(saved);
+    getSocket();
+  }, []);
+
   const handleCreate1v1 = () => {
+    const resolvedName = nickname.trim() || "Husser 1";
+    saveNickname(resolvedName);
     setError(null);
     setBusy(true);
     const socket = getSocket();
     socket.emit(
       "room:create",
       {
-        nickname: nickname.trim() || "Husser 1",
+        nickname: resolvedName,
         mode: "1v1",
         streak: loadLocalStreak(),
       },
@@ -44,6 +52,8 @@ export default function PlayPage() {
       return;
     }
 
+    const resolvedName = nickname.trim() || "Challenger";
+    saveNickname(resolvedName);
     setError(null);
     setBusy(true);
     const socket = getSocket();
@@ -51,7 +61,7 @@ export default function PlayPage() {
       "room:join",
       {
         code: cleaned,
-        nickname: nickname.trim() || "Challenger",
+        nickname: resolvedName,
         streak: loadLocalStreak(),
       },
       (res: { ok: boolean; error?: string }) => {

@@ -6,6 +6,7 @@
 export const publicEnv = {
   appName: process.env.NEXT_PUBLIC_APP_NAME ?? "HussHussan",
   appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+  explicitSocketUrl: process.env.NEXT_PUBLIC_SOCKET_URL ?? "",
   socketUrl: process.env.NEXT_PUBLIC_SOCKET_URL ?? "http://localhost:3000",
   mediapipeWasmUrl:
     process.env.NEXT_PUBLIC_MEDIAPIPE_WASM_URL ??

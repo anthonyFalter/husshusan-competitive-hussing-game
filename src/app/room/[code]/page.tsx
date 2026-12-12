@@ -17,7 +17,12 @@ import { HussMeter } from "@/components/HussMeter";
 import { LiveLeaderboard } from "@/components/LiveLeaderboard";
 import { HussAudioAnalyzer } from "@/lib/audio/hussAudioAnalyzer";
 import { computeCombinedHussRate, nextHussMeterValue } from "@/lib/game/hussScoring";
-import { loadSettings, saveLocalStreak } from "@/lib/settings";
+import {
+  loadLocalStreak,
+  loadNickname,
+  loadSettings,
+  saveLocalStreak,
+} from "@/lib/settings";
 import { getSocket } from "@/lib/socket/client";
 import { HussPoseTracker } from "@/lib/vision/poseTracker";
 import type { RoomState } from "@/types/game";
@@ -40,10 +45,11 @@ export default function RoomPage() {
   const meterRef = useRef(0);
   const scoreRef = useRef(0);
 
-  // Connect to room via Socket.IO
+  // Connect to room via Socket.IO or PeerJS fallback
   useEffect(() => {
     const socket = getSocket();
     setSocketId(socket.id ?? null);
+    let autoJoinAttempted = false;
 
     const onConnect = () => {
       setSocketId(socket.id ?? null);
@@ -51,8 +57,33 @@ export default function RoomPage() {
     };
 
     const onRoomState = (nextState: RoomState) => {
+      const currentId = socket.id ?? null;
+      setSocketId(currentId);
       setRoomError(null);
       setRoom(nextState);
+
+      if (
+        !autoJoinAttempted &&
+        currentId &&
+        nextState.status === "lobby" &&
+        nextState.players.length < 2 &&
+        !nextState.players.some((p) => p.id === currentId)
+      ) {
+        autoJoinAttempted = true;
+        socket.emit(
+          "room:join",
+          {
+            code,
+            nickname: loadNickname() || "Challenger",
+            streak: loadLocalStreak(),
+          },
+          (res: { ok: boolean; error?: string }) => {
+            if (!res.ok && res.error) {
+              setRoomError(res.error);
+            }
+          }
+        );
+      }
     };
 
     const onRoomError = (payload: { message: string }) => {
