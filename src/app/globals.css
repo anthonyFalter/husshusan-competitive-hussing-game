@@ -190,3 +190,64 @@
 .huss-aura-max {
   animation: inferno-pulse 0.4s ease-in-out infinite;
 }
+
+/* Persona 5 Main Menu Animations */
+@keyframes p5-slam-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-72px) skewX(-12deg) scale(1.06);
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(8px) skewX(-12deg) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(-12deg) scale(1);
+  }
+}
+
+@keyframes p5-wedge-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-40px) scaleX(0.82);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scaleX(1);
+  }
+}
+
+@keyframes p5-star-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes p5-active-jiggle {
+  0%, 100% {
+    transform: translateX(10px) skewX(-12deg) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateX(14px) skewX(-12deg) rotate(-0.5deg);
+  }
+}
+
+.p5-menu-item-enter {
+  animation: p5-slam-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.p5-wedge-enter {
+  animation: p5-wedge-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+.p5-star-orbit {
+  animation: p5-star-spin 28s linear infinite;
+}
+
+.p5-menu-item-active {
+  animation: p5-active-jiggle 1.6s ease-in-out infinite;
+}
