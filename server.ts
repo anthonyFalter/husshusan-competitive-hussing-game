@@ -54,6 +54,7 @@ const handler = app.getRequestHandler();
 
 const rooms = new Map<string, RoomState>();
 const roomTimers = new Map<string, NodeJS.Timeout>();
+const roomBroadcastTimers = new Map<string, NodeJS.Timeout>();
 const leaderboard = new Map<string, LeaderboardEntry>();
 
 function generateRoomCode(): string {
@@ -79,8 +80,25 @@ function clearRoomTimer(code: string): void {
   }
 }
 
+function scheduleRoomBroadcast(io: Server, room: RoomState): void {
+  if (roomBroadcastTimers.has(room.code)) return;
+
+  const timer = setTimeout(() => {
+    roomBroadcastTimers.delete(room.code);
+    if (rooms.get(room.code) === room) {
+      io.to(room.code).emit("room:state", room);
+    }
+  }, 50);
+  roomBroadcastTimers.set(room.code, timer);
+}
+
 function finalizeMatch(io: Server, room: RoomState): void {
   clearRoomTimer(room.code);
+  const broadcastTimer = roomBroadcastTimers.get(room.code);
+  if (broadcastTimer) {
+    clearTimeout(broadcastTimer);
+    roomBroadcastTimers.delete(room.code);
+  }
   room.status = "finished";
 
   if (room.players.length > 0) {
@@ -174,6 +192,8 @@ app.prepare().then(() => {
       },
       methods: ["GET", "POST"],
     },
+    pingInterval: 15_000,
+    pingTimeout: 3_000,
   });
 
   io.on("connection", (socket) => {
@@ -368,7 +388,7 @@ app.prepare().then(() => {
       player.audioIntensity = Math.max(0, Math.min(1, payload.audioIntensity));
       player.motionIntensity = Math.max(0, Math.min(1, payload.motionIntensity));
 
-      io.to(room.code).emit("room:state", room);
+      scheduleRoomBroadcast(io, room);
     });
 
     socket.on("video:frame", (payload: { code: string; frame: string }) => {
