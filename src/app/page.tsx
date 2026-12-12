@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { Flame, Play, Settings, Users } from "lucide-react";
 import { CompactLeaderboard } from "@/components/CompactLeaderboard";
+import type { LeaderboardEntry } from "@/types/game";
+
+const MOCK_LEADERBOARD: LeaderboardEntry[] = [
+  { nickname: "TurboHusser", peakHuss: 98, bestStreak: 5, wins: 7 },
+  { nickname: "LoudArm99", peakHuss: 91, bestStreak: 3, wins: 4 },
+  { nickname: "HussMaster", peakHuss: 84, bestStreak: 2, wins: 3 },
+];
 
 export default function HomePage() {
   return (
@@ -44,7 +51,7 @@ export default function HomePage() {
       </nav>
 
       <div className="w-full max-w-md">
-        <CompactLeaderboard entries={[]} />
+        <CompactLeaderboard entries={MOCK_LEADERBOARD} />
       </div>
     </main>
   );
