@@ -4,18 +4,23 @@ import { ArrowLeft, Sparkles } from "lucide-react";
 export default function CreditsPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-8 px-6 py-10">
-      <div className="flex items-center justify-between border-b-2 border-white/20 pb-4">
+      <header className="flex items-center justify-between gap-4">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-zinc-300 transition hover:text-white"
+          className="p5-menu-item-enter inline-flex -skew-x-12 items-center gap-2 border-2 border-[#f8f8fc] bg-[#090910] px-5 py-2.5 text-sm font-black uppercase tracking-wider text-[#f8f8fc] shadow-[5px_5px_0px_#1f2363] transition hover:bg-[#880015]"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Main Menu
+          <ArrowLeft className="h-4 w-4 skew-x-12" />
+          <span className="skew-x-12">Main Menu</span>
         </Link>
-        <h1 className="-skew-x-12 border-2 border-white bg-[#1F2363] px-3 py-1 text-xs font-black uppercase tracking-widest text-white shadow-[3px_3px_0px_#880015]">
-          <span className="inline-block skew-x-12">Credits</span>
-        </h1>
-      </div>
+        <div
+          className="p5-wedge-enter bg-[#f8f8fc] px-7 py-2.5 text-[#090910] shadow-[6px_6px_0px_#880015]"
+          style={{ clipPath: "polygon(6% 0, 100% 0, 94% 100%, 0 100%)" }}
+        >
+          <h1 className="text-2xl font-black italic uppercase tracking-tight sm:text-3xl">
+            Cre<span className="text-[#880015]">dits</span>
+          </h1>
+        </div>
+      </header>
 
       <section className="p5-card flex flex-col gap-4 p-6 text-sm text-zinc-200">
         <div className="flex items-center gap-2">
