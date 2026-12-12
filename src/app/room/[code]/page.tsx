@@ -40,6 +40,11 @@ export default function RoomPage() {
   const [cvReady, setCvReady] = useState(false);
   const [copied, setCopied] = useState(false);
   const [remoteFrames, setRemoteFrames] = useState<Record<string, string>>({});
+  const [localTelemetry, setLocalTelemetry] = useState<{
+    hussMeter: number;
+    audioIntensity: number;
+    motionIntensity: number;
+  } | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -244,7 +249,10 @@ export default function RoomPage() {
 
   // Real-time scoring & telemetry loop during "playing"
   useEffect(() => {
-    if (room?.status !== "playing") return;
+    if (room?.status !== "playing") {
+      setLocalTelemetry(null);
+      return;
+    }
 
     meterRef.current = 0;
     scoreRef.current = 0;
@@ -274,6 +282,11 @@ export default function RoomPage() {
 
       if (nowMs - lastEmitMs >= 65) {
         lastEmitMs = nowMs;
+        setLocalTelemetry({
+          hussMeter: meterRef.current,
+          audioIntensity,
+          motionIntensity,
+        });
         socket.emit("huss:telemetry", {
           code,
           hussMeter: meterRef.current,
@@ -498,10 +511,20 @@ export default function RoomPage() {
 
                   <HussMeter
                     nickname={player.nickname}
-                    value={player.hussMeter}
+                    value={
+                      isMe && localTelemetry ? localTelemetry.hussMeter : player.hussMeter
+                    }
                     streak={player.streak}
-                    audioIntensity={player.audioIntensity}
-                    motionIntensity={player.motionIntensity}
+                    audioIntensity={
+                      isMe && localTelemetry
+                        ? localTelemetry.audioIntensity
+                        : player.audioIntensity
+                    }
+                    motionIntensity={
+                      isMe && localTelemetry
+                        ? localTelemetry.motionIntensity
+                        : player.motionIntensity
+                    }
                   />
                 </div>
               );

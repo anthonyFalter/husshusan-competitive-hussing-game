@@ -75,6 +75,7 @@ export class MqttSocketClient {
   private guestRoomCode: string | null = null;
   private lastRoomState: RoomState | null = null;
   private lastBroadcastMs = 0;
+  private broadcastTimeout: ReturnType<typeof setTimeout> | null = null;
   private pendingJoinAck: ((res: { ok: boolean; error?: string }) => void) | null = null;
 
   constructor() {
@@ -401,11 +402,7 @@ export class MqttSocketClient {
       player.audioIntensity = Math.max(0, Math.min(1, msg.payload.audioIntensity));
       player.motionIntensity = Math.max(0, Math.min(1, msg.payload.motionIntensity));
 
-      const now = Date.now();
-      if (now - this.lastBroadcastMs >= 50) {
-        this.lastBroadcastMs = now;
-        this.broadcastRoomState();
-      }
+      this.scheduleBroadcast();
       return;
     }
 
@@ -445,6 +442,28 @@ export class MqttSocketClient {
     });
   }
 
+  private scheduleBroadcast(): void {
+    const now = Date.now();
+    const elapsed = now - this.lastBroadcastMs;
+    if (elapsed >= 50) {
+      if (this.broadcastTimeout) {
+        clearTimeout(this.broadcastTimeout);
+        this.broadcastTimeout = null;
+      }
+      this.lastBroadcastMs = now;
+      this.broadcastRoomState();
+      return;
+    }
+
+    if (!this.broadcastTimeout) {
+      this.broadcastTimeout = setTimeout(() => {
+        this.broadcastTimeout = null;
+        this.lastBroadcastMs = Date.now();
+        this.broadcastRoomState();
+      }, 50 - elapsed);
+    }
+  }
+
   private broadcastRoomState(): void {
     if (!this.hostRoom) return;
     const snapshot: RoomState = {
@@ -469,6 +488,10 @@ export class MqttSocketClient {
 
   private resetRoomState(): void {
     this.clearTimer();
+    if (this.broadcastTimeout) {
+      clearTimeout(this.broadcastTimeout);
+      this.broadcastTimeout = null;
+    }
     if (this.client && this.hostRoom) {
       this.client.unsubscribe(`${topicBase(this.hostRoom.code)}/to-host`);
     }
@@ -823,11 +846,7 @@ export class MqttSocketClient {
       host.audioIntensity = Math.max(0, Math.min(1, payload.audioIntensity));
       host.motionIntensity = Math.max(0, Math.min(1, payload.motionIntensity));
 
-      const now = Date.now();
-      if (now - this.lastBroadcastMs >= 50) {
-        this.lastBroadcastMs = now;
-        this.broadcastRoomState();
-      }
+      this.scheduleBroadcast();
       return;
     }
 
