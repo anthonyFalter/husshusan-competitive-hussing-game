@@ -2,7 +2,7 @@
 
 import { io, type Socket } from "socket.io-client";
 import { publicEnv } from "@/lib/env";
-import { PeerSocketClient } from "@/lib/multiplayer/peerClient";
+import { MqttSocketClient } from "@/lib/multiplayer/mqttClient";
 
 type EventHandler = (...args: any[]) => void;
 
@@ -27,7 +27,7 @@ function isLocalHostname(hostname: string): boolean {
 
 class UnifiedMultiplayerClient implements MultiplayerClient {
   private socket: Socket | null = null;
-  private peer: PeerSocketClient | null = null;
+  private peer: MqttSocketClient | null = null;
   private listeners = new Map<string, Set<EventHandler>>();
   private pendingEmits: Array<{ event: string; args: any[] }> = [];
   private socketAttemptFailed = false;
@@ -109,7 +109,7 @@ class UnifiedMultiplayerClient implements MultiplayerClient {
 
   private activatePeer(): void {
     if (this.peer) return;
-    const peer = new PeerSocketClient();
+    const peer = new MqttSocketClient();
     this.peer = peer;
 
     peer.on("connect", () => this.dispatchLocal("connect"));
