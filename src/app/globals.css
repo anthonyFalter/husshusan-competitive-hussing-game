@@ -1,39 +1,186 @@
 @import "tailwindcss";
 
+:root {
+  --p5-crimson: #880015;
+  --p5-crimson-bright: #c40020;
+  --p5-indigo: #1f2363;
+  --p5-indigo-bright: #3c44a8;
+  --p5-ink: #090910;
+  --p5-surface: #121324;
+  --p5-paper: #f8f8fc;
+}
+
+/* Persona 5 / Anime Stage Background */
+.p5-bg-stage {
+  background-color: var(--p5-ink);
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.06) 1px, transparent 0),
+    linear-gradient(125deg, rgba(136, 0, 21, 0.28) 0%, transparent 42%),
+    linear-gradient(305deg, rgba(31, 35, 99, 0.42) 0%, transparent 48%);
+  background-size: 18px 18px, 100% 100%, 100% 100%;
+  background-attachment: fixed;
+}
+
+/* Cel-shaded / Sakuga Card */
+.p5-card {
+  background: linear-gradient(160deg, rgba(18, 19, 36, 0.96) 0%, rgba(9, 9, 16, 0.98) 100%);
+  border: 2px solid rgba(248, 248, 252, 0.85);
+  box-shadow: 5px 5px 0px var(--p5-indigo);
+}
+
+.p5-card-crimson {
+  background: linear-gradient(160deg, rgba(28, 10, 18, 0.96) 0%, rgba(12, 8, 14, 0.98) 100%);
+  border: 2px solid #f8f8fc;
+  box-shadow: 5px 5px 0px var(--p5-crimson);
+}
+
+.p5-card-indigo {
+  background: linear-gradient(160deg, rgba(20, 24, 64, 0.92) 0%, rgba(11, 12, 26, 0.96) 100%);
+  border: 2px solid rgba(248, 248, 252, 0.75);
+  box-shadow: 5px 5px 0px #000000;
+}
+
+/* Sakuga / P5 Buttons with Hard Offset Shadow */
+.p5-btn-primary {
+  background-color: var(--p5-crimson);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 4px 4px 0px var(--p5-indigo);
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.p5-btn-primary:hover:not(:disabled) {
+  background-color: var(--p5-crimson-bright);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px var(--p5-indigo-bright);
+}
+
+.p5-btn-primary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px var(--p5-indigo);
+}
+
+.p5-btn-secondary {
+  background-color: var(--p5-indigo);
+  color: #f8f8fc;
+  border: 2px solid #ffffff;
+  box-shadow: 4px 4px 0px var(--p5-crimson);
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.p5-btn-secondary:hover:not(:disabled) {
+  background-color: var(--p5-indigo-bright);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px var(--p5-crimson-bright);
+}
+
+.p5-btn-secondary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px var(--p5-crimson);
+}
+
+.p5-btn-dark {
+  background-color: #121324;
+  color: #f8f8fc;
+  border: 2px solid rgba(248, 248, 252, 0.8);
+  box-shadow: 4px 4px 0px #000000;
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.p5-btn-dark:hover:not(:disabled) {
+  border-color: #ffffff;
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px var(--p5-crimson);
+}
+
+.p5-btn-dark:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px var(--p5-crimson);
+}
+
+/* Sakuga Toast (Image 3 style) */
+.sakuga-toast {
+  background-color: #ffffff;
+  color: #090910;
+  border: 2.5px solid #090910;
+  box-shadow: 4px 4px 0px var(--p5-indigo-bright);
+}
+
+/* Sakuga Range Slider (Image 2 style) */
+.sakuga-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  background: #121324;
+  outline: none;
+  cursor: pointer;
+}
+
+.sakuga-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #090910;
+  box-shadow: 0 0 0 2px #ffffff, 2px 2px 0px var(--p5-crimson);
+  cursor: pointer;
+  transition: transform 100ms ease;
+}
+
+.sakuga-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.sakuga-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #090910;
+  box-shadow: 0 0 0 2px #ffffff, 2px 2px 0px var(--p5-crimson);
+  cursor: pointer;
+}
+
+/* Huss Meter Aura Animations */
 @keyframes fire-flicker {
   0%, 100% {
     box-shadow:
-      0 0 12px rgba(249, 115, 22, 0.7),
-      0 0 28px rgba(239, 68, 68, 0.55),
-      inset 0 0 10px rgba(254, 215, 170, 0.45);
+      0 0 12px rgba(196, 0, 32, 0.75),
+      0 0 26px rgba(31, 35, 99, 0.7),
+      inset 0 0 8px rgba(255, 255, 255, 0.3);
     transform: scaleY(1);
   }
   50% {
     box-shadow:
-      0 0 22px rgba(251, 146, 60, 0.95),
-      0 0 42px rgba(220, 38, 38, 0.8),
-      inset 0 0 16px rgba(254, 240, 138, 0.75);
-    transform: scaleY(1.03);
+      0 0 22px rgba(225, 29, 72, 0.95),
+      0 0 40px rgba(60, 68, 168, 0.85),
+      inset 0 0 14px rgba(254, 240, 138, 0.65);
+    transform: scaleY(1.02);
   }
 }
 
 @keyframes inferno-pulse {
   0%, 100% {
     box-shadow:
-      0 0 18px rgba(250, 204, 21, 0.9),
-      0 0 40px rgba(249, 115, 22, 0.9),
-      0 0 68px rgba(220, 38, 38, 0.85);
+      0 0 16px rgba(250, 204, 21, 0.9),
+      0 0 36px rgba(196, 0, 32, 0.9),
+      0 0 60px rgba(31, 35, 99, 0.9);
   }
   50% {
     box-shadow:
-      0 0 28px rgba(254, 240, 138, 1),
-      0 0 56px rgba(249, 115, 22, 1),
-      0 0 90px rgba(239, 68, 68, 0.95);
+      0 0 26px rgba(254, 240, 138, 1),
+      0 0 50px rgba(225, 29, 72, 1),
+      0 0 80px rgba(60, 68, 168, 0.95);
   }
 }
 
 .huss-aura-heating {
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+  box-shadow: 0 0 14px rgba(196, 0, 32, 0.5), 3px 3px 0px var(--p5-indigo);
 }
 
 .huss-aura-blazing {

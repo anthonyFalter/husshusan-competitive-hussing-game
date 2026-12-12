@@ -338,24 +338,26 @@ export default function RoomPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-6 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-white/25 pb-4">
         <Link
           href="/play"
-          className="inline-flex items-center gap-2 text-sm text-zinc-400 hover:text-zinc-100"
+          className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-zinc-300 transition hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
           Leave Room
         </Link>
 
-        <div className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5">
-          <span className="text-xs text-zinc-400">ROOM CODE</span>
-          <span className="font-mono text-base font-black tracking-widest text-orange-400">
+        <div className="flex items-center gap-3 border-2 border-white bg-[#1F2363] px-3.5 py-1.5 shadow-[3px_3px_0px_#880015]">
+          <span className="text-[11px] font-black uppercase tracking-widest text-zinc-200">
+            Room Code
+          </span>
+          <span className="font-mono text-base font-black tracking-widest text-amber-300">
             {code}
           </span>
           <button
             type="button"
             onClick={copyCode}
-            className="rounded-md p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            className="border border-white/40 bg-[#090910] p-1 text-white transition hover:bg-[#880015]"
             aria-label="Copy room code"
           >
             {copied ? (
@@ -366,13 +368,18 @@ export default function RoomPage() {
           </button>
         </div>
 
-        <div className="text-xs text-zinc-400">
-          CV: {cvReady ? <span className="text-emerald-400">Ready</span> : "Loading..."}
+        <div className="border border-white/30 bg-[#0d0e1a] px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-300">
+          CV:{" "}
+          {cvReady ? (
+            <span className="text-emerald-400">Ready</span>
+          ) : (
+            <span className="text-amber-300">Loading...</span>
+          )}
         </div>
       </header>
 
       {roomError && (
-        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-center text-sm text-red-300">
+        <div className="border-2 border-white bg-[#880015] p-4 text-center text-sm font-bold text-white shadow-[4px_4px_0px_#1F2363]">
           {roomError}{" "}
           <Link href="/play" className="underline">
             Return to Mode Select
@@ -381,7 +388,7 @@ export default function RoomPage() {
       )}
 
       {mediaError && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200">
+        <div className="border-2 border-amber-300 bg-[#1F2363] p-4 text-xs font-semibold text-amber-200 shadow-[4px_4px_0px_#000]">
           {mediaError}
         </div>
       )}
@@ -394,25 +401,27 @@ export default function RoomPage() {
               if (running) setMicSuspended(false);
             });
           }}
-          className="rounded-xl border border-orange-500/50 bg-orange-500/15 px-4 py-3 text-center text-xs font-semibold text-orange-200 transition hover:bg-orange-500/25"
+          className="p5-btn-primary px-4 py-3 text-center text-xs font-black uppercase tracking-wider"
         >
           Microphone audio paused by browser autoplay policy — click or tap here to activate your mic meter.
         </button>
       )}
 
       {!room ? (
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-8 text-center text-sm text-zinc-400">
-          Connecting to room <span className="font-mono text-zinc-200">{code}</span>...
+        <div className="p5-card p-8 text-center text-sm font-bold uppercase tracking-wider text-zinc-300">
+          Connecting to room <span className="font-mono text-amber-300">{code}</span>...
         </div>
       ) : room.status === "finished" ? (
         <section className="mx-auto flex w-full max-w-xl flex-col items-center gap-6">
-          <div className="flex w-full flex-col items-center gap-2 rounded-2xl border border-orange-500/40 bg-zinc-900/70 p-6 text-center">
-            <Trophy className="h-8 w-8 text-amber-400" />
-            <h2 className="text-2xl font-black text-zinc-100">
+          <div className="p5-card-crimson flex w-full flex-col items-center gap-2 p-6 text-center">
+            <div className="mb-1 inline-flex border-2 border-white bg-[#1F2363] p-2.5 shadow-[3px_3px_0px_#000]">
+              <Trophy className="h-7 w-7 text-amber-300" />
+            </div>
+            <h2 className="text-3xl font-black italic uppercase tracking-wide text-white drop-shadow-[2px_2px_0px_#1F2363]">
               {winner ? `${winner.nickname} Wins!` : "Match Finished"}
             </h2>
             {winner && (
-              <p className="text-xs text-zinc-400">
+              <p className="mt-1 font-mono text-xs font-bold uppercase tracking-wider text-zinc-200">
                 Score: {winner.totalScore} • Peak Huss: {winner.peakHuss}% • Streak:{" "}
                 {winner.streak}
               </p>
@@ -421,24 +430,24 @@ export default function RoomPage() {
 
           <LiveLeaderboard />
 
-          <div className="flex flex-wrap items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"
               onClick={requestRematch}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-red-600 px-5 py-2.5 text-sm font-bold text-white"
+              className="p5-btn-primary inline-flex items-center gap-2 px-6 py-2.5 text-sm font-black uppercase tracking-wider"
             >
               <RotateCcw className="h-4 w-4" />
               Rematch
             </button>
             <Link
               href="/play"
-              className="rounded-xl border border-zinc-800 bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-zinc-200 hover:bg-zinc-800"
+              className="p5-btn-secondary px-5 py-2.5 text-sm font-bold uppercase tracking-wider"
             >
               Mode Select
             </Link>
             <Link
               href="/"
-              className="rounded-xl border border-zinc-800 bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-zinc-200 hover:bg-zinc-800"
+              className="p5-btn-dark px-5 py-2.5 text-sm font-bold uppercase tracking-wider"
             >
               Main Menu
             </Link>
@@ -448,12 +457,14 @@ export default function RoomPage() {
         <section className="flex flex-col gap-6">
           {(room.status === "countdown" || room.status === "playing") && (
             <div className="flex items-center justify-center">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900 px-6 py-2 font-mono text-2xl font-black text-orange-400">
-                {room.status === "countdown"
-                  ? room.countdownRemaining > 0
-                    ? `GET READY: ${room.countdownRemaining}`
-                    : "HUSS!"
-                  : `00:${String(room.timeRemaining).padStart(2, "0")}`}
+              <div className="-skew-x-6 border-2 border-white bg-[#880015] px-7 py-2 font-mono text-2xl font-black uppercase tracking-widest text-white shadow-[5px_5px_0px_#1F2363]">
+                <span className="inline-block skew-x-6">
+                  {room.status === "countdown"
+                    ? room.countdownRemaining > 0
+                      ? `GET READY: ${room.countdownRemaining}`
+                      : "HUSS!"
+                    : `00:${String(room.timeRemaining).padStart(2, "0")}`}
+                </span>
               </div>
             </div>
           )}
@@ -464,24 +475,33 @@ export default function RoomPage() {
               return (
                 <div
                   key={player.id}
-                  className="flex flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5"
+                  className={`${
+                    isMe ? "p5-card-crimson" : "p5-card-indigo"
+                  } flex flex-col gap-4 p-5`}
                 >
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-zinc-200">
-                      {player.nickname} {isMe ? "(You)" : ""}
+                  <div className="flex items-center justify-between border-b border-white/20 pb-2 text-xs">
+                    <span className="font-black uppercase tracking-wider text-white">
+                      {player.nickname}{" "}
+                      {isMe && (
+                        <span className="ml-1 bg-[#880015] px-1.5 py-0.5 text-[10px] text-white">
+                          YOU
+                        </span>
+                      )}
                     </span>
                     <div className="flex items-center gap-2">
                       {player.streak >= 2 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/20 px-2 py-0.5 font-bold text-orange-300">
-                          <Flame className="h-3 w-3" />
+                        <span className="inline-flex items-center gap-1 bg-[#880015] px-2 py-0.5 font-bold text-white ring-1 ring-white/70">
+                          <Flame className="h-3 w-3 text-amber-300" />
                           {player.streak}
                         </span>
                       )}
                       {room.status === "lobby" && (
                         <span
-                          className={
-                            player.ready ? "text-emerald-400" : "text-zinc-500"
-                          }
+                          className={`px-2 py-0.5 font-black uppercase tracking-wider ${
+                            player.ready
+                              ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400"
+                              : "bg-white/10 text-zinc-400"
+                          }`}
                         >
                           {player.ready ? "Ready" : "Not Ready"}
                         </span>
@@ -494,16 +514,16 @@ export default function RoomPage() {
                       ref={videoRef}
                       muted
                       playsInline
-                      className="aspect-video w-full -scale-x-100 rounded-xl border border-zinc-800 bg-zinc-950 object-cover"
+                      className="aspect-video w-full -scale-x-100 border-2 border-white/80 bg-[#090910] object-cover"
                     />
                   ) : remoteFrames[player.id] ? (
                     <img
                       src={remoteFrames[player.id]}
                       alt={`${player.nickname} live camera`}
-                      className="aspect-video w-full -scale-x-100 rounded-xl border border-zinc-800 bg-zinc-950 object-cover"
+                      className="aspect-video w-full -scale-x-100 border-2 border-white/80 bg-[#090910] object-cover"
                     />
                   ) : (
-                    <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-950 text-xs text-zinc-500">
+                    <div className="flex aspect-video flex-col items-center justify-center gap-2 border-2 border-dashed border-white/30 bg-[#090910] text-xs font-bold uppercase tracking-wider text-zinc-400">
                       <Camera className="h-5 w-5" />
                       <span>Opponent Live Telemetry</span>
                     </div>
@@ -531,29 +551,31 @@ export default function RoomPage() {
             })}
 
             {room.players.length < 2 && (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/20 p-8 text-center">
-                <p className="text-sm font-semibold text-zinc-300">
+              <div className="p5-card flex flex-col items-center justify-center border-dashed p-8 text-center">
+                <p className="text-sm font-black uppercase tracking-wider text-white">
                   Waiting for Opponent...
                 </p>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-2 text-xs text-zinc-300">
                   Share room code{" "}
-                  <span className="font-mono text-orange-400">{code}</span> to
-                  start the 1v1 duel.
+                  <span className="bg-[#880015] px-2 py-0.5 font-mono font-black text-amber-300">
+                    {code}
+                  </span>{" "}
+                  to start the 1v1 duel.
                 </p>
               </div>
             )}
           </div>
 
           {room.status === "lobby" && me && (
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-4">
               <button
                 type="button"
                 onClick={toggleReady}
-                className={`rounded-xl px-6 py-2.5 text-sm font-bold transition ${
+                className={
                   me.ready
-                    ? "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                    : "border border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700"
-                }`}
+                    ? "p5-btn-secondary px-6 py-2.5 text-sm font-black uppercase tracking-wider"
+                    : "p5-btn-dark px-6 py-2.5 text-sm font-black uppercase tracking-wider"
+                }
               >
                 {me.ready ? "Ready!" : "Mark Ready"}
               </button>
@@ -563,7 +585,7 @@ export default function RoomPage() {
                   type="button"
                   disabled={room.players.length < 2}
                   onClick={startMatch}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-red-600 px-8 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="p5-btn-primary inline-flex items-center gap-2 px-8 py-2.5 text-sm font-black uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   Start Match
