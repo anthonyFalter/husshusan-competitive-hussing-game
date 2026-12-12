@@ -23,18 +23,18 @@ export function HussMeter({
 
   const auraClass =
     tier === "max-huss"
-      ? "huss-aura-max border-amber-300"
+      ? "huss-sway-max border-amber-300 ring-2 ring-orange-500/80"
       : tier === "blazing"
-        ? "huss-aura-blazing border-white"
+        ? "huss-sway-blazing border-orange-400 ring-1 ring-[#c40020]"
         : tier === "heating"
-          ? "huss-aura-heating border-white"
-          : "border-white/80";
+          ? "huss-sway-heating huss-aura-heating border-[#c40020]"
+          : "border-[#3c44a8]";
 
   const fillGradient =
     tier === "max-huss"
-      ? "from-[#1F2363] via-[#880015] to-amber-300"
+      ? "from-[#c40020] via-orange-500 to-amber-300"
       : tier === "blazing"
-        ? "from-[#1F2363] via-[#880015] to-rose-400"
+        ? "from-[#1F2363] via-[#c40020] to-orange-400"
         : tier === "heating"
           ? "from-[#1F2363] to-[#c40020]"
           : "from-[#1F2363] to-[#3c44a8]";

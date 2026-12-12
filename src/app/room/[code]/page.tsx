@@ -338,43 +338,48 @@ export default function RoomPage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col gap-6 px-6 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-white/25 pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <Link
           href="/play"
-          className="inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-zinc-300 transition hover:text-white"
+          className="p5-menu-item-enter inline-flex -skew-x-12 items-center gap-2 border-2 border-[#f8f8fc] bg-[#090910] px-4 py-2 text-xs font-black uppercase tracking-wider text-[#f8f8fc] shadow-[4px_4px_0px_#1f2363] transition hover:bg-[#880015]"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Leave Room
+          <ArrowLeft className="h-4 w-4 skew-x-12" />
+          <span className="skew-x-12">Leave Room</span>
         </Link>
 
-        <div className="flex items-center gap-3 border-2 border-white bg-[#1F2363] px-3.5 py-1.5 shadow-[3px_3px_0px_#880015]">
-          <span className="text-[11px] font-black uppercase tracking-widest text-zinc-200">
-            Room Code
+        <div
+          className="p5-wedge-enter flex items-center gap-3 bg-[#f8f8fc] px-5 py-2 text-[#090910] shadow-[6px_6px_0px_#880015]"
+          style={{ clipPath: "polygon(4% 0, 100% 0, 96% 100%, 0 100%)" }}
+        >
+          <span className="text-[11px] font-black uppercase tracking-widest text-[#1f2363]">
+            Room
           </span>
-          <span className="font-mono text-base font-black tracking-widest text-amber-300">
+          <span className="font-mono text-base font-black tracking-widest text-[#880015]">
             {code}
           </span>
           <button
             type="button"
             onClick={copyCode}
-            className="border border-white/40 bg-[#090910] p-1 text-white transition hover:bg-[#880015]"
+            className="border-2 border-[#090910] bg-[#090910] p-1 text-[#f8f8fc] transition hover:bg-[#880015]"
             aria-label="Copy room code"
           >
             {copied ? (
-              <Check className="h-4 w-4 text-emerald-400" />
+              <Check className="h-3.5 w-3.5 text-emerald-400" />
             ) : (
-              <Copy className="h-4 w-4" />
+              <Copy className="h-3.5 w-3.5" />
             )}
           </button>
         </div>
 
-        <div className="border border-white/30 bg-[#0d0e1a] px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-300">
-          CV:{" "}
-          {cvReady ? (
-            <span className="text-emerald-400">Ready</span>
-          ) : (
-            <span className="text-amber-300">Loading...</span>
-          )}
+        <div className="-skew-x-12 border-2 border-[#f8f8fc] bg-[#090910] px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-[#f8f8fc] shadow-[4px_4px_0px_#1f2363]">
+          <span className="inline-block skew-x-12">
+            CV:{" "}
+            {cvReady ? (
+              <span className="text-emerald-400">Ready</span>
+            ) : (
+              <span className="text-amber-300">Loading...</span>
+            )}
+          </span>
         </div>
       </header>
 
@@ -412,16 +417,26 @@ export default function RoomPage() {
           Connecting to room <span className="font-mono text-amber-300">{code}</span>...
         </div>
       ) : room.status === "finished" ? (
-        <section className="mx-auto flex w-full max-w-xl flex-col items-center gap-6">
-          <div className="p5-card-crimson flex w-full flex-col items-center gap-2 p-6 text-center">
-            <div className="mb-1 inline-flex border-2 border-white bg-[#1F2363] p-2.5 shadow-[3px_3px_0px_#000]">
-              <Trophy className="h-7 w-7 text-amber-300" />
+        <section className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6">
+          <div
+            className="p5-wedge-enter flex w-full flex-col items-center gap-2 bg-[#f8f8fc] px-8 py-7 text-center text-[#090910] shadow-[10px_10px_0px_#880015]"
+            style={{ clipPath: "polygon(2% 0, 100% 4%, 98% 100%, 0 96%)" }}
+          >
+            <div className="mb-1 inline-flex -skew-x-12 border-2 border-[#090910] bg-[#880015] p-2.5 text-[#f8f8fc] shadow-[4px_4px_0px_#1f2363]">
+              <Trophy className="h-7 w-7 skew-x-12 text-amber-300" />
             </div>
-            <h2 className="text-3xl font-black italic uppercase tracking-wide text-white drop-shadow-[2px_2px_0px_#1F2363]">
-              {winner ? `${winner.nickname} Wins!` : "Match Finished"}
+            <h2 className="text-3xl font-black italic uppercase tracking-tight text-[#090910] sm:text-5xl">
+              {winner ? (
+                <>
+                  {winner.nickname}{" "}
+                  <span className="text-[#880015]">WINS!</span>
+                </>
+              ) : (
+                "MATCH FINISHED"
+              )}
             </h2>
             {winner && (
-              <p className="mt-1 font-mono text-xs font-bold uppercase tracking-wider text-zinc-200">
+              <p className="mt-2 bg-[#090910] px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider text-[#f8f8fc]">
                 Score: {winner.totalScore} • Peak Huss: {winner.peakHuss}% • Streak:{" "}
                 {winner.streak}
               </p>
@@ -430,14 +445,14 @@ export default function RoomPage() {
 
           <LiveLeaderboard />
 
-          <div className="flex flex-wrap items-center justify-center gap-3.5">
+          <div className="p5-menu-item-enter flex flex-wrap items-center justify-center gap-4">
             <button
               type="button"
               onClick={requestRematch}
-              className="p5-btn-primary inline-flex items-center gap-2 px-6 py-2.5 text-sm font-black uppercase tracking-wider"
+              className="p5-btn-primary inline-flex -skew-x-12 items-center gap-2 px-6 py-2.5 text-sm font-black uppercase tracking-wider"
             >
-              <RotateCcw className="h-4 w-4" />
-              Rematch
+              <RotateCcw className="h-4 w-4 skew-x-12" />
+              <span className="skew-x-12">Rematch</span>
             </button>
             <Link
               href="/play"
