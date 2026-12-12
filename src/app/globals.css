@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@keyframes fire-flicker {
+  0%, 100% {
+    box-shadow:
+      0 0 12px rgba(249, 115, 22, 0.7),
+      0 0 28px rgba(239, 68, 68, 0.55),
+      inset 0 0 10px rgba(254, 215, 170, 0.45);
+    transform: scaleY(1);
+  }
+  50% {
+    box-shadow:
+      0 0 22px rgba(251, 146, 60, 0.95),
+      0 0 42px rgba(220, 38, 38, 0.8),
+      inset 0 0 16px rgba(254, 240, 138, 0.75);
+    transform: scaleY(1.03);
+  }
+}
+
+@keyframes inferno-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 18px rgba(250, 204, 21, 0.9),
+      0 0 40px rgba(249, 115, 22, 0.9),
+      0 0 68px rgba(220, 38, 38, 0.85);
+  }
+  50% {
+    box-shadow:
+      0 0 28px rgba(254, 240, 138, 1),
+      0 0 56px rgba(249, 115, 22, 1),
+      0 0 90px rgba(239, 68, 68, 0.95);
+  }
+}
+
+.huss-aura-heating {
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+}
+
+.huss-aura-blazing {
+  animation: fire-flicker 0.65s ease-in-out infinite;
+}
+
+.huss-aura-max {
+  animation: inferno-pulse 0.4s ease-in-out infinite;
+}
