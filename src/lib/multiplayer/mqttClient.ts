@@ -799,6 +799,11 @@ export class MqttSocketClient {
     }
 
     this.broadcastRoomState();
+    setTimeout(() => {
+      if (this.hostRoom?.status === "finished") {
+        this.broadcastRoomState();
+      }
+    }, 400);
   }
 
   private handleRematch(): void {
