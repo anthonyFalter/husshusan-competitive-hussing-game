@@ -419,14 +419,28 @@ export default function RoomPage() {
       ) : room.status === "finished" ? (
         <section className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6">
           <div
-            className="p5-wedge-enter flex w-full flex-col items-center gap-2 bg-[#f8f8fc] px-8 py-7 text-center text-[#090910] shadow-[10px_10px_0px_#880015]"
+            className={`p5-wedge-enter flex w-full flex-col items-center gap-2 px-8 py-7 text-center text-[#090910] shadow-[10px_10px_0px_#880015] ${
+              me && winner && me.id !== winner.id
+                ? "bg-[#dce7ff]"
+                : "bg-[#f8f8fc]"
+            }`}
             style={{ clipPath: "polygon(2% 0, 100% 4%, 98% 100%, 0 96%)" }}
           >
             <div className="mb-1 inline-flex -skew-x-12 border-2 border-[#090910] bg-[#880015] p-2.5 text-[#f8f8fc] shadow-[4px_4px_0px_#1f2363]">
               <Trophy className="h-7 w-7 skew-x-12 text-amber-300" />
             </div>
             <h2 className="text-3xl font-black italic uppercase tracking-tight text-[#090910] sm:text-5xl">
-              {winner ? (
+              {me && winner ? (
+                me.id === winner.id ? (
+                  <>
+                    YOU <span className="text-[#880015]">WIN!</span>
+                  </>
+                ) : (
+                  <>
+                    YOU <span className="text-[#880015]">LOSE</span>
+                  </>
+                )
+              ) : winner ? (
                 <>
                   {winner.nickname}{" "}
                   <span className="text-[#880015]">WINS!</span>
@@ -437,10 +451,46 @@ export default function RoomPage() {
             </h2>
             {winner && (
               <p className="mt-2 bg-[#090910] px-3 py-1 font-mono text-xs font-bold uppercase tracking-wider text-[#f8f8fc]">
-                Score: {winner.totalScore} • Peak Huss: {winner.peakHuss}% • Streak:{" "}
-                {winner.streak}
+                Match winner: {winner.nickname}
               </p>
             )}
+          </div>
+
+          <div className="grid w-full gap-3 sm:grid-cols-2">
+            {room.players.map((player) => {
+              const isMe = player.id === socketId;
+              const isWinner = player.id === room.winnerId;
+              return (
+                <article
+                  key={player.id}
+                  className={`border-2 p-4 text-white shadow-[4px_4px_0px_#090910] ${
+                    isWinner
+                      ? "border-amber-300 bg-[#880015]"
+                      : "border-white/40 bg-[#1f2363]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-white/30 pb-2">
+                    <h3 className="truncate text-sm font-black uppercase tracking-wider">
+                      {player.nickname}
+                      {isMe && <span className="ml-2 text-amber-300">YOU</span>}
+                    </h3>
+                    <span className="shrink-0 text-[10px] font-black uppercase tracking-widest text-amber-300">
+                      {isWinner ? "Winner" : "Runner-up"}
+                    </span>
+                  </div>
+                  <p className="mt-3 font-mono text-2xl font-black">
+                    {player.totalScore.toLocaleString()}
+                    <span className="ml-2 text-[10px] uppercase tracking-wider text-white/70">
+                      Score
+                    </span>
+                  </p>
+                  <p className="mt-1 text-xs font-bold uppercase tracking-wider text-white/80">
+                    Peak Huss: {player.peakHuss}% <span className="mx-1">•</span>{" "}
+                    Streak: {player.streak}
+                  </p>
+                </article>
+              );
+            })}
           </div>
 
           <LiveLeaderboard />
