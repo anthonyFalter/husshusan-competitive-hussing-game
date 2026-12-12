@@ -36,6 +36,7 @@ export default function RoomPage() {
   const [roomError, setRoomError] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [mediaReady, setMediaReady] = useState(false);
+  const [micSuspended, setMicSuspended] = useState(false);
   const [cvReady, setCvReady] = useState(false);
   const [copied, setCopied] = useState(false);
   const [remoteFrames, setRemoteFrames] = useState<Record<string, string>>({});
@@ -142,7 +143,11 @@ export default function RoomPage() {
           noiseFloor: settings.noiseFloor,
           gain,
         });
-        await audioAnalyzer.attachStream(stream);
+        await audioAnalyzer.attachStream(stream, (state) => {
+          if (!cancelled) {
+            setMicSuspended(state === "suspended");
+          }
+        });
         audioRef.current = audioAnalyzer;
 
         const poseTracker = new HussPoseTracker();
@@ -174,6 +179,27 @@ export default function RoomPage() {
       streamRef.current = null;
     };
   }, []);
+
+  // Unlock suspended AudioContext on any user interaction (required for contenders joining without clicking)
+  useEffect(() => {
+    if (!micSuspended) return;
+
+    const unlock = () => {
+      void audioRef.current?.resume().then((running) => {
+        if (running) setMicSuspended(false);
+      });
+    };
+
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("touchstart", unlock, { passive: true });
+    window.addEventListener("keydown", unlock, { passive: true });
+
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("touchstart", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, [micSuspended]);
 
   // Re-attach stream when video element mounts/updates
   useEffect(() => {
@@ -274,11 +300,13 @@ export default function RoomPage() {
   const winner = room?.players.find((p) => p.id === room.winnerId);
 
   const toggleReady = () => {
+    void audioRef.current?.resume();
     if (!me) return;
     getSocket().emit("player:ready", { code, ready: !me.ready });
   };
 
   const startMatch = () => {
+    void audioRef.current?.resume();
     getSocket().emit(
       "match:start",
       { code },
@@ -291,6 +319,7 @@ export default function RoomPage() {
   };
 
   const requestRematch = () => {
+    void audioRef.current?.resume();
     getSocket().emit("match:rematch", { code });
   };
 
@@ -342,6 +371,20 @@ export default function RoomPage() {
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200">
           {mediaError}
         </div>
+      )}
+
+      {micSuspended && !mediaError && (
+        <button
+          type="button"
+          onClick={() => {
+            void audioRef.current?.resume().then((running) => {
+              if (running) setMicSuspended(false);
+            });
+          }}
+          className="rounded-xl border border-orange-500/50 bg-orange-500/15 px-4 py-3 text-center text-xs font-semibold text-orange-200 transition hover:bg-orange-500/25"
+        >
+          Microphone audio paused by browser autoplay policy — click or tap here to activate your mic meter.
+        </button>
       )}
 
       {!room ? (
