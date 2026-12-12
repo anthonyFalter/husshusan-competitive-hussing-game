@@ -15,16 +15,6 @@ export interface MultiplayerClient {
   disconnect(): void;
 }
 
-function isLocalHostname(hostname: string): boolean {
-  return (
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname.startsWith("192.168.") ||
-    hostname.startsWith("10.") ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
-  );
-}
-
 class UnifiedMultiplayerClient implements MultiplayerClient {
   private socket: Socket | null = null;
   private peer: MqttSocketClient | null = null;
@@ -37,14 +27,6 @@ class UnifiedMultiplayerClient implements MultiplayerClient {
     if (typeof window === "undefined") return;
 
     const explicitUrl = publicEnv.explicitSocketUrl.trim();
-    const shouldTrySocket =
-      Boolean(explicitUrl) || isLocalHostname(window.location.hostname);
-
-    if (!shouldTrySocket) {
-      this.activatePeer();
-      return;
-    }
-
     const url = explicitUrl || window.location.origin;
     const socket = io(url, {
       autoConnect: true,
