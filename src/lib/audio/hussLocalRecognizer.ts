@@ -3,21 +3,44 @@
 import type { AutomaticSpeechRecognitionPipeline } from "@huggingface/transformers";
 
 const SAMPLE_RATE = 16_000;
-const CHUNK_DURATION_MS = 100;
+const CHUNK_DURATION_MS = 1_000;
+const WINDOW_SECONDS = 2;
 const SPEECH_ENERGY_THRESHOLD = 0.0025;
+const HUSS_SIGNAL_WINDOW_MS = 2_500;
+const MODEL_ID = "onnx-community/whisper-tiny.en";
+const HUSS_WORD_VARIANTS = new Set([
+  "huss",
+  "hass",
+  "hush",
+  "hus",
+  "huhs",
+  "huz",
+  "us",
+  "uss",
+  "as",
+  "ass",
+  "has",
+  "hash",
+  "you",
+  "yoo",
+  "yew",
+  "yo",
+]);
 
 export interface HussLocalRecognizerOptions {
   onPhraseDetected: () => void;
-  onTranscript?: (text: string) => void;
   onStatusChange?: (status: "loading" | "ready" | "error") => void;
   onError?: (message: string) => void;
 }
 
 export class HussLocalRecognizer {
   private recorder: MediaRecorder | null = null;
+  private audioStream: MediaStream | null = null;
   private transcriberPromise: Promise<AutomaticSpeechRecognitionPipeline> | null = null;
   private active = false;
   private processing = false;
+  private hussValidUntilMs = 0;
+  private rollingSamples: Float32Array<ArrayBuffer> = new Float32Array(0);
 
   constructor(
     private readonly stream: MediaStream,
@@ -38,39 +61,81 @@ export class HussLocalRecognizer {
     try {
       this.transcriberPromise = this.createTranscriber();
       await this.transcriberPromise;
-      this.options.onStatusChange?.("ready");
+    } catch (error) {
+      this.active = false;
+      this.transcriberPromise = null;
+      this.options.onStatusChange?.("error");
+      this.options.onError?.(
+        error instanceof Error
+          ? `The local voice model could not load: ${error.message}`
+          : "The local voice model could not load. Check your connection and reload the room."
+      );
+      return;
+    }
+
+    if (!this.active) return;
+    this.options.onStatusChange?.("ready");
+    try {
       this.startRecorder();
-    } catch {
+    } catch (error) {
       this.active = false;
       this.options.onStatusChange?.("error");
       this.options.onError?.(
-        "The local voice model could not load. Check your connection and reload the room."
+        error instanceof Error
+          ? `Audio recording could not start: ${error.message}`
+          : "Audio recording could not start."
       );
     }
   }
 
   stop(): void {
     this.active = false;
+    this.hussValidUntilMs = 0;
+    this.rollingSamples = new Float32Array(0);
     if (this.recorder?.state !== "inactive") {
       this.recorder?.stop();
     }
     this.recorder = null;
+    this.audioStream = null;
   }
 
   private async createTranscriber(): Promise<AutomaticSpeechRecognitionPipeline> {
-    const { pipeline } = await import("@huggingface/transformers");
-    return pipeline("automatic-speech-recognition", "Xenova/whisper-tiny.en", {
+    const { env, pipeline } = await import("@huggingface/transformers");
+
+    env.allowRemoteModels = true;
+    env.useBrowserCache = true;
+    env.useWasmCache = true;
+    if (env.backends.onnx.wasm) {
+      env.backends.onnx.wasm.numThreads = 1;
+      env.backends.onnx.wasm.proxy = false;
+    }
+
+    return pipeline("automatic-speech-recognition", MODEL_ID, {
       dtype: "q8",
+      device: "wasm",
     });
   }
 
   private startRecorder(): void {
     if (!this.active) return;
 
-    const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-      ? "audio/webm;codecs=opus"
-      : "";
-    this.recorder = new MediaRecorder(this.stream, mimeType ? { mimeType } : undefined);
+    const audioTracks = this.stream.getAudioTracks();
+    if (audioTracks.length === 0 || audioTracks.every((track) => track.readyState !== "live")) {
+      throw new Error("The microphone track is unavailable.");
+    }
+
+    this.audioStream = new MediaStream(audioTracks);
+    const mimeType = [
+      "audio/webm;codecs=opus",
+      "audio/webm",
+      "audio/mp4",
+      "audio/ogg;codecs=opus",
+    ].find((candidate) => MediaRecorder.isTypeSupported(candidate));
+
+    this.recorder = new MediaRecorder(
+      this.audioStream,
+      mimeType ? { mimeType, audioBitsPerSecond: 128_000 } : undefined
+    );
     const chunks: Blob[] = [];
 
     this.recorder.ondataavailable = (event) => {
@@ -83,7 +148,13 @@ export class HussLocalRecognizer {
       if (!this.active) return;
       void this.processChunk(new Blob(chunks, { type: this.recorder?.mimeType }));
     };
-    this.recorder.start(CHUNK_DURATION_MS);
+    try {
+      this.recorder.start(CHUNK_DURATION_MS);
+    } catch (error) {
+      this.recorder = null;
+      this.audioStream = null;
+      throw error;
+    }
   }
 
   private async processChunk(blob: Blob): Promise<void> {
@@ -95,23 +166,27 @@ export class HussLocalRecognizer {
     this.processing = true;
     try {
       const samples = await decodeToMonoSamples(blob);
-      if (hasSpeechEnergy(samples)) {
+      this.rollingSamples = appendSamples(this.rollingSamples, samples, SAMPLE_RATE * WINDOW_SECONDS);
+      if (hasSpeechEnergy(this.rollingSamples)) {
         const transcriber = await this.transcriberPromise;
         if (!transcriber) return;
-        const result = await transcriber(samples, {
-          language: "english",
-          task: "transcribe",
+        const result = await transcriber(this.rollingSamples, {
           temperature: 0,
           initial_prompt: "huss huss huss",
+          max_new_tokens: 32,
+          num_beams: 1,
         });
-        this.options.onTranscript?.(result.text);
+        if (!this.active) return;
         if (containsHussWord(result.text)) {
+          this.hussValidUntilMs = performance.now() + HUSS_SIGNAL_WINDOW_MS;
           this.options.onPhraseDetected();
         }
       }
-    } catch {
+    } catch (error) {
       this.options.onError?.(
-        "Local voice recognition stopped unexpectedly. Reload the room to retry."
+        error instanceof Error
+          ? `Local voice recognition stopped: ${error.message}`
+          : "Local voice recognition stopped unexpectedly. Reload the room to retry."
       );
       this.active = false;
       this.options.onStatusChange?.("error");
@@ -121,6 +196,10 @@ export class HussLocalRecognizer {
     }
 
     if (this.active) this.startRecorder();
+  }
+
+  consumeHussSignal(nowMs: number = performance.now()): number {
+    return this.active && nowMs <= this.hussValidUntilMs ? 1 : 0;
   }
 }
 
@@ -163,33 +242,27 @@ function hasSpeechEnergy(samples: Float32Array): boolean {
   return Math.sqrt(sumSquares / samples.length) > SPEECH_ENERGY_THRESHOLD;
 }
 
-function containsHussWord(text: string): boolean {
+function appendSamples(
+  previous: Float32Array<ArrayBuffer>,
+  next: Float32Array,
+  maximumLength: number
+): Float32Array<ArrayBuffer> {
+  const nextStart = Math.max(0, next.length - maximumLength);
+  const nextLength = next.length - nextStart;
+  const previousLength = Math.min(previous.length, maximumLength - nextLength);
+  const previousStart = previous.length - previousLength;
+  const result = new Float32Array(previousLength + nextLength);
+  result.set(previous.subarray(previousStart), 0);
+  result.set(next.subarray(nextStart), previousLength);
+  return result;
+}
+
+export function containsHussWord(text: string): boolean {
   const phrase = text
     .trim()
     .toLowerCase()
     .replace(/[^a-z\s]/g, "")
     .replace(/\s+/g, " ");
-  return phrase.split(" ").some(isHussVariant);
-}
-
-function isHussVariant(word: string): boolean {
-  const accepted = ["huss", "hass", "hush", "hus", "huhs", "huz", "hash"];
-  return accepted.some((candidate) => editDistance(word, candidate) <= 1);
-}
-
-function editDistance(left: string, right: string): number {
-  const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
-  for (let leftIndex = 1; leftIndex <= left.length; leftIndex++) {
-    const current = [leftIndex];
-    for (let rightIndex = 1; rightIndex <= right.length; rightIndex++) {
-      current[rightIndex] = Math.min(
-        current[rightIndex - 1] + 1,
-        previous[rightIndex] + 1,
-        previous[rightIndex - 1] +
-          (left[leftIndex - 1] === right[rightIndex - 1] ? 0 : 1)
-      );
-    }
-    previous.splice(0, previous.length, ...current);
-  }
-  return previous[right.length];
+  const words = phrase.split(" ").filter(Boolean);
+  return words.some((word) => HUSS_WORD_VARIANTS.has(word));
 }

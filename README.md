@@ -1,16 +1,17 @@
 # HussHussan
 
-HussHussan is a real-time browser party game where players compete using microphone loudness and webcam arm movement. It includes room codes, 1v1 matches, live Huss Meters, win streaks, and leaderboards.
+HussHussan is a real-time browser party game where players compete using microphone loudness and repeated up-and-down hand movement. It includes room codes, 1v1 matches, live Huss Meters, win streaks, and leaderboards.
 
 ## Features
 
 - Create or join short-code 1v1 rooms
 - Analyze microphone intensity with the Web Audio API
-- Track arm movement locally with MediaPipe Pose
+- Recognize spoken Huss locally with Whisper
+- Track repeated vertical hand movement locally with MediaPipe Hand Landmarker
 - Combine audio and motion into a live Huss Meter
 - Synchronize matches with Socket.IO
 - Track win streaks and top Huss scores
-- Run camera, microphone, and pose tracking entirely in the browser
+- Keep camera, microphone, and hand tracking in the browser; audio is not uploaded for transcription
 
 ## Requirements
 
@@ -41,7 +42,7 @@ HussHussan is a real-time browser party game where players compete using microph
 
 4. Open `http://localhost:3000` in one browser, create a room, then open the room URL in another browser or device.
 
-Camera and microphone permission prompts must be allowed before a match can collect Huss data.
+Camera and microphone permission prompts must be allowed before a match can collect Huss data. The local Whisper model downloads on first use and runs in the browser; microphone audio is not sent to an ASR service.
 
 ## Available Scripts
 
@@ -65,7 +66,7 @@ Copy `.env.example` to `.env.local` and adjust values as needed.
 | `NEXT_PUBLIC_APP_URL` | Public application URL |
 | `NEXT_PUBLIC_SOCKET_URL` | Optional explicit Socket.IO server URL |
 | `NEXT_PUBLIC_MEDIAPIPE_WASM_URL` | MediaPipe Vision WASM asset URL |
-| `NEXT_PUBLIC_POSE_MODEL_URL` | MediaPipe pose model URL |
+| `NEXT_PUBLIC_HAND_MODEL_URL` | MediaPipe hand model URL |
 | `NEXT_PUBLIC_DEFAULT_ROUND_SECONDS` | Match duration in seconds |
 | `PORT` | Server port |
 | `HOSTNAME` | Server bind hostname |
@@ -90,7 +91,8 @@ The production server listens on `PORT`, defaulting to `3000`. Deploy it to a No
 - `server.ts` - HTTP server, Socket.IO rooms, match timer, and leaderboard
 - `src/app/room/[code]/page.tsx` - Match UI and real-time client loop
 - `src/lib/audio/hussAudioAnalyzer.ts` - Microphone RMS analysis
-- `src/lib/vision/poseTracker.ts` - MediaPipe arm-motion tracking
+- `src/lib/audio/hussLocalRecognizer.ts` - Local Whisper transcription and Huss-word detection
+- `src/lib/vision/handTracker.ts` - MediaPipe repeated hand-motion tracking
 - `src/lib/game/hussScoring.ts` - Huss Meter and combined score logic
 - `src/lib/socket/client.ts` - Socket.IO client and fallback routing
 - `src/components/` - Shared leaderboard and meter UI

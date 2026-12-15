@@ -2,14 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Camera, Check, Mic, X } from "lucide-react";
+import { ArrowLeft, Check, Mic, X } from "lucide-react";
 import { HussAudioAnalyzer } from "@/lib/audio/hussAudioAnalyzer";
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from "@/lib/settings";
 
 export default function SettingsPage() {
   const [micSensitivity, setMicSensitivity] = useState(DEFAULT_SETTINGS.micSensitivity);
   const [noiseFloor, setNoiseFloor] = useState(DEFAULT_SETTINGS.noiseFloor);
-  const [showPoseOverlay, setShowPoseOverlay] = useState(DEFAULT_SETTINGS.showPoseOverlay);
   const [testingMic, setTestingMic] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
@@ -25,7 +24,6 @@ export default function SettingsPage() {
     const saved = loadSettings();
     setMicSensitivity(saved.micSensitivity);
     setNoiseFloor(saved.noiseFloor);
-    setShowPoseOverlay(saved.showPoseOverlay);
     hydratedRef.current = true;
 
     return () => {
@@ -36,8 +34,8 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (!hydratedRef.current) return;
-    saveSettings({ micSensitivity, noiseFloor, showPoseOverlay });
-  }, [micSensitivity, noiseFloor, showPoseOverlay]);
+    saveSettings({ micSensitivity, noiseFloor });
+  }, [micSensitivity, noiseFloor]);
 
   const triggerSavedToast = () => {
     setShowSavedToast(true);
@@ -193,27 +191,6 @@ export default function SettingsPage() {
             {micError}
           </p>
         )}
-      </section>
-
-      <section className="p5-card flex flex-col gap-4 p-6">
-        <div className="flex items-center gap-2.5 text-sm font-black uppercase tracking-wider text-white">
-          <span className="inline-flex border-2 border-white bg-[#1F2363] p-1.5">
-            <Camera className="h-4 w-4 text-white" />
-          </span>
-          Computer Vision Tracking
-        </div>
-        <label className="flex cursor-pointer items-center justify-between border border-white/15 bg-[#090910] px-4 py-3 text-sm font-semibold text-zinc-200">
-          <span>Show arm pose skeleton overlay</span>
-          <input
-            type="checkbox"
-            checked={showPoseOverlay}
-            onChange={(e) => {
-              setShowPoseOverlay(e.target.checked);
-              triggerSavedToast();
-            }}
-            className="h-5 w-5 accent-[#880015]"
-          />
-        </label>
       </section>
 
       {/* Sakuga Toast Notification (Image 3 style) */}

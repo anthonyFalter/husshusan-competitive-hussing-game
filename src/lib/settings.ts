@@ -5,7 +5,6 @@ import type { LeaderboardEntry, PlayerState } from "@/types/game";
 export interface HussSettings {
   micSensitivity: number; // 10..100
   noiseFloor: number; // 0.01..0.15
-  showPoseOverlay: boolean;
 }
 
 const SETTINGS_KEY = "husshussan:settings";
@@ -16,7 +15,6 @@ const LEADERBOARD_KEY = "husshussan:leaderboard";
 export const DEFAULT_SETTINGS: HussSettings = {
   micSensitivity: 65,
   noiseFloor: 0.04,
-  showPoseOverlay: true,
 };
 
 export function loadSettings(): HussSettings {

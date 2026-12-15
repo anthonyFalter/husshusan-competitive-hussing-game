@@ -31,7 +31,7 @@ export default function CreditsPage() {
         </div>
         <p className="leading-relaxed text-zinc-300">
           Built with Next.js, TypeScript, Tailwind CSS, Socket.IO, Web Audio API,
-          and MediaPipe Pose Landmarker.
+          and MediaPipe Hand Landmarker.
         </p>
       </section>
     </main>

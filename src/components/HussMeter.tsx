@@ -79,7 +79,7 @@ export function HussMeter({
           MIC {Math.round(audioIntensity * 100)}%
         </span>
         <span className="border border-white/20 bg-[#121324] px-2 py-0.5 font-mono">
-          ARMS {Math.round(motionIntensity * 100)}%
+          HANDS {Math.round(motionIntensity * 100)}%
         </span>
       </div>
     </div>

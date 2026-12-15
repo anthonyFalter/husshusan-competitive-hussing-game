@@ -2,18 +2,18 @@ import type { HussAuraTier } from "@/types/game";
 
 export interface HussInputSample {
   audioIntensity: number; // 0..1 (microphone loudness & cadence)
-  motionIntensity: number; // 0..1 (CV arm pumping velocity & cadence)
+  motionIntensity: number; // 0..1 (repeated vertical hand movement)
 }
 
 /**
  * Computes combined huss output with a synergy rule so players must combine
- * both vocal loudness and arm movements to reach maximum Huss Meter.
+ * both vocal loudness and hand movement to reach maximum Huss Meter.
  */
 export function computeCombinedHussRate(sample: HussInputSample): number {
   const audio = clamp01(sample.audioIntensity);
   const motion = clamp01(sample.motionIntensity);
 
-  // Weighted base + synergy multiplier rewarding simultaneous sound & arm motion
+  // Weighted base + synergy multiplier rewarding simultaneous sound & hand motion
   const weightedBase = audio * 0.5 + motion * 0.5;
   const synergyBonus = Math.sqrt(audio * motion);
 

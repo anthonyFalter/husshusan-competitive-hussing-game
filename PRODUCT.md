@@ -1,7 +1,7 @@
 # HussHussan — Product Requirements Document (PRODUCT.md)
 
 ## 1. Product Vision
-**HussHussan** is a fast-paced, zero-friction, browser-based competitive party game centered around **hussing**. Players face off in real-time matches where victory goes to whoever husses the **fastest, hardest, and loudest**—measured simultaneously through **microphone audio analysis** and **webcam computer vision** tracking traditional hussing arm movements.
+**HussHussan** is a fast-paced, zero-friction, browser-based competitive party game centered around **hussing**. Players face off in real-time matches where victory goes to whoever husses the **fastest, hardest, and loudest**—measured simultaneously through **microphone audio analysis** and **webcam computer vision** tracking repeated up-and-down hand movements.
 
 Designed for instant fun with friends, HussHussan requires **no accounts, logins, or signups**. Players open the web app, create or join a room with a short Kahoot-style code, and start competing within seconds.
 
@@ -11,7 +11,7 @@ Designed for instant fun with friends, HussHussan requires **no accounts, logins
 - **Audience:** Casual gamers, friend groups, streamers, and party-game enthusiasts looking for high-energy, hilarious head-to-head browser competition.
 - **Zero Friction:** No authentication or onboarding walls. Enter a nickname (optional/auto-generated), grant mic + camera access, type a room code, and play.
 - **Immediate Visual Feedback:** Every huss should feel electric—driven by an animated **Huss Meter** with escalating fire auras, live audio/motion feedback, and crisp competitive UI.
-- **Fair & Responsive:** Lightweight client-side audio and pose processing with calibration so players on different setups compete on a level playing field.
+- **Fair & Responsive:** Lightweight client-side audio and hand tracking with calibration so players on different setups compete on a level playing field.
 
 ---
 
@@ -21,7 +21,7 @@ Designed for instant fun with friends, HussHussan requires **no accounts, logins
 - Main Menu (`Play`, `Settings`, `Credits`).
 - Mode selection with **1v1 (Duos)** playable and **2v2 (Groupies)** displayed as *Coming Soon* (disabled/locked).
 - Kahoot-style room code generation and browser-based join flow.
-- Real-time microphone loudness/cadence tracking + computer vision arm-movement tracking.
+- Real-time microphone loudness/cadence tracking + computer vision hand-movement tracking.
 - Animated **Huss Meter** per player with progressive fire aura effects.
 - **Win Streak Counter** displayed above players on consecutive wins.
 - **Compact Leaderboard** (session/room and/or anonymous nickname rankings without login).
@@ -57,11 +57,11 @@ After clicking **Play**, the user chooses a game mode:
 - **Matchmaking Simplicity:** Rooms are ephemeral and automatically cleaned up when empty.
 
 ### 4.4 Active Match HUD
-- Split-screen or side-by-side player cards showing each husser's live webcam feed (or stylized silhouette/avatar overlay with pose skeleton feedback), nickname, and **Streak Counter** badge above their head/card if they have an active win streak.
+- Split-screen or side-by-side player cards showing each husser's live webcam feed (or stylized silhouette/avatar), nickname, and **Streak Counter** badge above their head/card if they have an active win streak.
 - **Countdown** (`3 - 2 - 1 - HUSS!`) before scoring begins.
 - **Round Timer** (e.g., 15–30 seconds per round) displayed prominently at top-center.
 - **Huss Meters** for each player filling and pulsing dynamically in real time.
-- **Live Feedback Indicators** for Audio Intensity (loudness) and Motion Intensity (arm speed/form).
+- **Live Feedback Indicators** for Audio Intensity (loudness) and Motion Intensity (repeated vertical hand movement).
 
 ### 4.5 Post-Match & Rematch Screen
 - Declares the round/match winner with Peak Huss Score, Average Speed, Peak Loudness, and updated **Win Streak**.
@@ -73,22 +73,20 @@ After clicking **Play**, the user chooses a game mode:
 ## 5. Core Gameplay Mechanics
 
 ### 5.1 Dual-Input Detection (Audio + Computer Vision)
-To win, players must combine vocal loudness/speed with traditional hussing arm movements:
+To win, players combine vocal loudness/speed with repeated up-and-down hand movements:
 
 1. **Microphone Tracking (Loudness & Cadence):**
    - Uses Web Audio API (`AnalyserNode`) to measure real-time RMS volume / dB level and peak frequency/cadence of husses.
    - Detects rhythmic bursts rather than constant background noise (high-pass filtering + noise floor calibration in Settings).
 
-2. **Computer Vision Tracking (Traditional Hussing Arm Movements):**
-   - Uses browser-based pose/body tracking (e.g., MediaPipe Pose / TensorFlow.js MoveNet) to track shoulder, elbow, and wrist keypoints.
-   - Measures:
-     - **Arm Movement Speed (Velocity):** How fast the arms pump/swing in the hussing motion.
-     - **Repetition Cadence:** Rhythmic alternation / pumping frequency.
-     - **Motion Intensity / Range:** Amplitude of traditional hussing arm strokes.
+2. **Computer Vision Tracking (Hand Movement):**
+   - Uses MediaPipe Hand Landmarker locally in the browser.
+   - Scores repeated alternating vertical movement of either detected hand, based on palm travel and reversal cadence. Static poses and other gestures do not score.
+   - Webcam processing occurs locally in the browser; no video is uploaded.
 
 3. **Combined Huss Score & Anti-Cheese Rules:**
-   - Real-time **Huss Rate** is computed as a weighted combination of Audio Score + Arm Motion Score.
-   - **Synergy Requirement:** Both inputs must be active to reach maximum output (e.g., yelling without moving arms or waving arms silently caps meter gain), encouraging authentic hussing.
+   - Real-time **Huss Rate** is computed as a weighted combination of Audio Score + Hand Motion Score.
+   - **Synergy Requirement:** Both inputs must be active to reach maximum output (e.g., yelling without moving hands or moving hands silently caps meter gain), encouraging authentic hussing.
 
 ### 5.2 Huss Meter & Fire Aura Progression
 Each player has an individual **Huss Meter** that responds instantaneously to their hussing intensity and decays slightly if they slow down:
@@ -117,9 +115,9 @@ Each player has an individual **Huss Meter** that responds instantaneously to th
 
 ### 6.1 Settings
 - **Microphone Input:** Device selector, live mic level bar, noise-gate / sensitivity slider.
-- **Camera Input:** Device selector, live camera preview with optional pose-tracking overlay toggle.
+- **Camera Input:** Device selector and live camera preview.
 - **Audio Controls:** Master volume, SFX volume, mute toggle.
-- **Calibration:** Quick "Test Your Huss" calibration widget to verify mic + arm tracking before joining a match.
+- **Calibration:** Quick "Test Your Huss" calibration widget to verify mic + hand tracking before joining a match.
 
 ### 6.2 Credits
 - Clean modal or screen listing project creators, contributors, and third-party libraries/assets used.
@@ -130,14 +128,14 @@ Each player has an individual **Huss Meter** that responds instantaneously to th
 - **Platform:** Modern desktop and mobile web browsers (Chrome, Edge, Safari, Firefox) supporting WebRTC/MediaDevices (`getUserMedia`), Web Audio API, and WebGL/WASM for client-side computer vision.
 - **Privacy First:** All video and audio processing for scoring runs **locally on the client browser**. Only numeric scores, meter states, and match metadata are transmitted over WebSockets (optional peer-to-peer video feed can be toggled or kept local/lightweight).
 - **Low Latency:** Real-time state sync via WebSockets (e.g., Socket.IO or native WebSockets) for room codes, countdown sync, live Huss Meter updates, and match results.
-- **Performance:** Target 30+ FPS pose tracking and 60 FPS UI animations (Huss Meter & fire aura) without stuttering on standard laptops.
+- **Performance:** Target 30+ FPS hand tracking and 60 FPS UI animations (Huss Meter & fire aura) without stuttering on standard laptops.
 - **Graceful Permissions Handling:** Clear, friendly prompts if camera or microphone permissions are denied, with instructions to re-enable.
 
 ---
 
 ## 8. Success Criteria (v1.0)
 - A player can launch the app, create a 1v1 room, share a code, and start a match with a friend in **under 30 seconds** with zero signup.
-- Both microphone loudness/cadence and webcam arm-movement tracking reliably drive the Huss Meter in real time.
+- Both microphone loudness/cadence and repeated vertical hand movement reliably drive the Huss Meter in real time.
 - The Huss Meter visibly escalates into an animated fire aura at high huss intensity.
 - Consecutive wins accurately display and increment the **Streak Counter** above the winning player, and reset upon defeat.
 - The **Compact Leaderboard** updates accurately after matches.

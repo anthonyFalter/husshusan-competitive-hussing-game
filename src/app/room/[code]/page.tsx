@@ -17,7 +17,6 @@ import { HussMeter } from "@/components/HussMeter";
 import { LiveLeaderboard } from "@/components/LiveLeaderboard";
 import { HussAudioAnalyzer } from "@/lib/audio/hussAudioAnalyzer";
 import { HussLocalRecognizer } from "@/lib/audio/hussLocalRecognizer";
-import { HussSpeechRecognizer } from "@/lib/audio/hussSpeechRecognizer";
 import { computeCombinedHussRate, nextHussMeterValue } from "@/lib/game/hussScoring";
 import {
   loadLocalStreak,
@@ -26,7 +25,7 @@ import {
   saveLocalStreak,
 } from "@/lib/settings";
 import { getSocket } from "@/lib/socket/client";
-import { HussPoseTracker } from "@/lib/vision/poseTracker";
+import { HussHandTracker } from "@/lib/vision/handTracker";
 import type { RoomState } from "@/types/game";
 
 export default function RoomPage() {
@@ -39,9 +38,8 @@ export default function RoomPage() {
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [mediaReady, setMediaReady] = useState(false);
   const [micSuspended, setMicSuspended] = useState(false);
-  const [cvReady, setCvReady] = useState(false);
+  const [handsReady, setHandsReady] = useState(false);
   const [voiceDetected, setVoiceDetected] = useState(false);
-  const [recognizedPhrase, setRecognizedPhrase] = useState("");
   const [micLevel, setMicLevel] = useState(0);
   const [localVoiceStatus, setLocalVoiceStatus] = useState<
     "idle" | "loading" | "ready" | "error"
@@ -57,9 +55,8 @@ export default function RoomPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioRef = useRef<HussAudioAnalyzer | null>(null);
-  const speechRecognizerRef = useRef<HussSpeechRecognizer | null>(null);
   const localRecognizerRef = useRef<HussLocalRecognizer | null>(null);
-  const poseRef = useRef<HussPoseTracker | null>(null);
+  const handTrackerRef = useRef<HussHandTracker | null>(null);
   const meterRef = useRef(0);
   const scoreRef = useRef(0);
 
@@ -130,7 +127,7 @@ export default function RoomPage() {
     };
   }, [code]);
 
-  // Initialize local camera + microphone + MediaPipe Pose
+  // Initialize local camera + microphone + MediaPipe Hand Landmarker
   useEffect(() => {
     let cancelled = false;
 
@@ -165,19 +162,9 @@ export default function RoomPage() {
         });
         audioRef.current = audioAnalyzer;
 
-        if (!HussSpeechRecognizer.isSupported()) {
-          throw new Error(
-            "Speech recognition is unavailable in this browser. Use a browser that supports the Web Speech API."
-          );
-        }
         const localRecognizer = new HussLocalRecognizer(stream, {
           onPhraseDetected: () => {
-            if (!cancelled) {
-              speechRecognizerRef.current?.markHussDetected();
-            }
-          },
-          onTranscript: (text) => {
-            if (!cancelled) setRecognizedPhrase(text.trim());
+            if (!cancelled) setVoiceDetected(true);
           },
           onStatusChange: (status) => {
             if (!cancelled) setLocalVoiceStatus(status);
@@ -189,24 +176,13 @@ export default function RoomPage() {
         localRecognizerRef.current = localRecognizer;
         void localRecognizer.start();
 
-        const speechRecognizer = new HussSpeechRecognizer(
-          (message) => {
-            if (!cancelled) setMediaError(message);
-          },
-          () => {
-            if (!cancelled) void localRecognizer.start();
-          }
-        );
-        speechRecognizer.start();
-        speechRecognizerRef.current = speechRecognizer;
-
-        const poseTracker = new HussPoseTracker();
-        await poseTracker.init();
+        const handTracker = new HussHandTracker();
+        await handTracker.init();
         if (!cancelled) {
-          poseRef.current = poseTracker;
-          setCvReady(true);
+          handTrackerRef.current = handTracker;
+          setHandsReady(true);
         } else {
-          poseTracker.dispose();
+          handTracker.dispose();
         }
       } catch (error) {
         if (!cancelled) {
@@ -225,12 +201,10 @@ export default function RoomPage() {
       cancelled = true;
       audioRef.current?.stop();
       audioRef.current = null;
-      speechRecognizerRef.current?.stop();
-      speechRecognizerRef.current = null;
       localRecognizerRef.current?.stop();
       localRecognizerRef.current = null;
-      poseRef.current?.dispose();
-      poseRef.current = null;
+      handTrackerRef.current?.dispose();
+      handTrackerRef.current = null;
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
     };
@@ -294,18 +268,46 @@ export default function RoomPage() {
   useEffect(() => {
     if (!room || room.status === "finished") {
       setVoiceDetected(false);
+      setLocalTelemetry(null);
       return;
     }
 
     let rafId = 0;
     let lastCheckMs = 0;
+    let lastPreviewFrameMs = performance.now();
+    let lastPreviewEmitMs = 0;
+    let previewMeter = 0;
     const tick = (nowMs: number) => {
       if (nowMs - lastCheckMs >= 100) {
         lastCheckMs = nowMs;
-        setMicLevel(audioRef.current?.sampleIntensity() ?? 0);
-        const detected =
-          (speechRecognizerRef.current?.consumeHussSignal(nowMs) ?? 0) > 0;
+        const microphoneIntensity = audioRef.current?.sampleIntensity() ?? 0;
+        const voiceIntensity = localRecognizerRef.current?.consumeHussSignal(nowMs) ?? 0;
+        setMicLevel(microphoneIntensity);
+        const detected = voiceIntensity > 0;
         setVoiceDetected((current) => (current === detected ? current : detected));
+
+        if (room.status === "lobby") {
+          const dt = Math.min(0.1, Math.max(0.008, (nowMs - lastPreviewFrameMs) / 1000));
+          lastPreviewFrameMs = nowMs;
+          const motionIntensity =
+            videoRef.current && handTrackerRef.current
+              ? handTrackerRef.current.detectIntensity(videoRef.current, nowMs)
+              : 0;
+          const combinedRate = computeCombinedHussRate({
+            audioIntensity: voiceIntensity,
+            motionIntensity,
+          });
+          previewMeter = nextHussMeterValue(previewMeter, combinedRate, dt);
+
+          if (nowMs - lastPreviewEmitMs >= 100) {
+            lastPreviewEmitMs = nowMs;
+            setLocalTelemetry({
+              hussMeter: previewMeter,
+              audioIntensity: microphoneIntensity,
+              motionIntensity,
+            });
+          }
+        }
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -342,15 +344,16 @@ export default function RoomPage() {
       const dt = Math.min(0.1, Math.max(0.008, (nowMs - lastFrameMs) / 1000));
       lastFrameMs = nowMs;
 
-      const audioIntensity =
-        speechRecognizerRef.current?.consumeHussSignal(nowMs) ?? 0;
+      const voiceIntensity =
+        localRecognizerRef.current?.consumeHussSignal(nowMs) ?? 0;
+      const microphoneIntensity = audioRef.current?.sampleIntensity() ?? 0;
       const motionIntensity =
-        videoRef.current && poseRef.current
-          ? poseRef.current.detectPoseIntensity(videoRef.current, nowMs)
+        videoRef.current && handTrackerRef.current
+          ? handTrackerRef.current.detectIntensity(videoRef.current, nowMs)
           : 0;
 
       const combinedRate = computeCombinedHussRate({
-        audioIntensity,
+        audioIntensity: voiceIntensity,
         motionIntensity,
       });
 
@@ -361,14 +364,14 @@ export default function RoomPage() {
         lastEmitMs = nowMs;
         setLocalTelemetry({
           hussMeter: meterRef.current,
-          audioIntensity,
+          audioIntensity: microphoneIntensity,
           motionIntensity,
         });
         socket.emit("huss:telemetry", {
           code,
           hussMeter: meterRef.current,
           totalScore: scoreRef.current,
-          audioIntensity,
+          audioIntensity: microphoneIntensity,
           motionIntensity,
         });
       }
@@ -450,8 +453,8 @@ export default function RoomPage() {
 
         <div className="-skew-x-12 border-2 border-[#f8f8fc] bg-[#090910] px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-[#f8f8fc] shadow-[4px_4px_0px_#1f2363]">
           <span className="inline-block skew-x-12">
-            CV:{" "}
-            {cvReady ? (
+            Hands:{" "}
+            {handsReady ? (
               <span className="text-emerald-400">Ready</span>
             ) : (
               <span className="text-amber-300">Loading...</span>
@@ -477,9 +480,6 @@ export default function RoomPage() {
             <span className="text-emerald-400">Local voice ready</span>
           ) : (
             <span>Waiting for “huss”</span>
-          )}
-          {recognizedPhrase && (
-            <span className="ml-2 text-zinc-500">Heard: {recognizedPhrase}</span>
           )}
         </div>
       </header>
