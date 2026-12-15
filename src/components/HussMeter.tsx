@@ -23,56 +23,64 @@ export function HussMeter({
 
   const auraClass =
     tier === "max-huss"
-      ? "huss-aura-max border-yellow-300"
+      ? "huss-sway-max border-amber-300 ring-2 ring-orange-500/80"
       : tier === "blazing"
-        ? "huss-aura-blazing border-orange-400"
+        ? "huss-sway-blazing border-orange-400 ring-1 ring-[#c40020]"
         : tier === "heating"
-          ? "huss-aura-heating border-amber-500/70"
-          : "border-zinc-700";
+          ? "huss-sway-heating huss-aura-heating border-[#c40020]"
+          : "border-[#3c44a8]";
 
   const fillGradient =
     tier === "max-huss"
-      ? "from-red-600 via-orange-500 to-yellow-300"
+      ? "from-[#c40020] via-orange-500 to-amber-300"
       : tier === "blazing"
-        ? "from-red-600 via-orange-500 to-amber-400"
+        ? "from-[#1F2363] via-[#c40020] to-orange-400"
         : tier === "heating"
-          ? "from-orange-600 to-amber-400"
-          : "from-zinc-500 to-orange-500";
+          ? "from-[#1F2363] to-[#c40020]"
+          : "from-[#1F2363] to-[#3c44a8]";
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
+    <div className="flex flex-col gap-2.5">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="font-bold tracking-wide text-zinc-100">{nickname}</span>
+          <span className="font-black uppercase tracking-wide text-white">
+            {nickname}
+          </span>
           {streak >= 2 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/20 px-2 py-0.5 text-xs font-bold text-orange-300 ring-1 ring-orange-400/50">
-              <Flame className="h-3.5 w-3.5 text-orange-400" />
-              {streak} STREAK
+            <span className="inline-flex -skew-x-6 items-center gap-1 bg-[#880015] px-2 py-0.5 text-[11px] font-black uppercase text-white ring-1 ring-white">
+              <Flame className="h-3 w-3 skew-x-6 text-amber-300" />
+              <span className="skew-x-6">{streak} STREAK</span>
             </span>
           )}
         </div>
-        <span className="font-mono text-sm font-semibold text-orange-300">
+
+        {/* Sakuga-style percentage callout badge */}
+        <span className="rounded-full border-2 border-white bg-[#090910] px-2.5 py-0.5 font-mono text-xs font-black text-white shadow-[2px_2px_0px_#1F2363]">
           {clamped}%
         </span>
       </div>
 
       <div
-        className={`relative h-7 w-full overflow-hidden rounded-full border bg-zinc-900/90 transition-all duration-150 ${auraClass}`}
+        className={`relative h-7 w-full overflow-hidden rounded-full border-2 bg-[#090910] transition-all duration-150 ${auraClass}`}
       >
         <div
           className={`h-full rounded-full bg-gradient-to-r transition-all duration-100 ${fillGradient}`}
           style={{ width: `${clamped}%` }}
         />
         {tier === "max-huss" && (
-          <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-black tracking-widest text-zinc-950">
-            MAX HUSS
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-black uppercase tracking-widest text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+            MAX HUSS!
           </span>
         )}
       </div>
 
-      <div className="flex items-center justify-between text-xs text-zinc-400">
-        <span>Mic: {Math.round(audioIntensity * 100)}%</span>
-        <span>Arms: {Math.round(motionIntensity * 100)}%</span>
+      <div className="flex items-center justify-between text-xs font-semibold text-zinc-300">
+        <span className="border border-white/20 bg-[#121324] px-2 py-0.5 font-mono">
+          MIC {Math.round(audioIntensity * 100)}%
+        </span>
+        <span className="border border-white/20 bg-[#121324] px-2 py-0.5 font-mono">
+          ARMS {Math.round(motionIntensity * 100)}%
+        </span>
       </div>
     </div>
   );

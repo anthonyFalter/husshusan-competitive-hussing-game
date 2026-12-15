@@ -1,39 +1,186 @@
 @import "tailwindcss";
 
+:root {
+  --p5-crimson: #880015;
+  --p5-crimson-bright: #c40020;
+  --p5-indigo: #1f2363;
+  --p5-indigo-bright: #3c44a8;
+  --p5-ink: #090910;
+  --p5-surface: #121324;
+  --p5-paper: #f8f8fc;
+}
+
+/* Persona 5 / Anime Stage Background */
+.p5-bg-stage {
+  background-color: var(--p5-ink);
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.06) 1px, transparent 0),
+    linear-gradient(125deg, rgba(136, 0, 21, 0.28) 0%, transparent 42%),
+    linear-gradient(305deg, rgba(31, 35, 99, 0.42) 0%, transparent 48%);
+  background-size: 18px 18px, 100% 100%, 100% 100%;
+  background-attachment: fixed;
+}
+
+/* Cel-shaded / Sakuga Card */
+.p5-card {
+  background: linear-gradient(160deg, rgba(18, 19, 36, 0.96) 0%, rgba(9, 9, 16, 0.98) 100%);
+  border: 2px solid rgba(248, 248, 252, 0.85);
+  box-shadow: 5px 5px 0px var(--p5-indigo);
+}
+
+.p5-card-crimson {
+  background: linear-gradient(160deg, rgba(28, 10, 18, 0.96) 0%, rgba(12, 8, 14, 0.98) 100%);
+  border: 2px solid #f8f8fc;
+  box-shadow: 5px 5px 0px var(--p5-crimson);
+}
+
+.p5-card-indigo {
+  background: linear-gradient(160deg, rgba(20, 24, 64, 0.92) 0%, rgba(11, 12, 26, 0.96) 100%);
+  border: 2px solid rgba(248, 248, 252, 0.75);
+  box-shadow: 5px 5px 0px #000000;
+}
+
+/* Sakuga / P5 Buttons with Hard Offset Shadow */
+.p5-btn-primary {
+  background-color: var(--p5-crimson);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 4px 4px 0px var(--p5-indigo);
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.p5-btn-primary:hover:not(:disabled) {
+  background-color: var(--p5-crimson-bright);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px var(--p5-indigo-bright);
+}
+
+.p5-btn-primary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px var(--p5-indigo);
+}
+
+.p5-btn-secondary {
+  background-color: var(--p5-indigo);
+  color: #f8f8fc;
+  border: 2px solid #ffffff;
+  box-shadow: 4px 4px 0px var(--p5-crimson);
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+
+.p5-btn-secondary:hover:not(:disabled) {
+  background-color: var(--p5-indigo-bright);
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px var(--p5-crimson-bright);
+}
+
+.p5-btn-secondary:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px var(--p5-crimson);
+}
+
+.p5-btn-dark {
+  background-color: #121324;
+  color: #f8f8fc;
+  border: 2px solid rgba(248, 248, 252, 0.8);
+  box-shadow: 4px 4px 0px #000000;
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.p5-btn-dark:hover:not(:disabled) {
+  border-color: #ffffff;
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0px var(--p5-crimson);
+}
+
+.p5-btn-dark:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px var(--p5-crimson);
+}
+
+/* Sakuga Toast (Image 3 style) */
+.sakuga-toast {
+  background-color: #ffffff;
+  color: #090910;
+  border: 2.5px solid #090910;
+  box-shadow: 4px 4px 0px var(--p5-indigo-bright);
+}
+
+/* Sakuga Range Slider (Image 2 style) */
+.sakuga-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  background: #121324;
+  outline: none;
+  cursor: pointer;
+}
+
+.sakuga-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #090910;
+  box-shadow: 0 0 0 2px #ffffff, 2px 2px 0px var(--p5-crimson);
+  cursor: pointer;
+  transition: transform 100ms ease;
+}
+
+.sakuga-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.sakuga-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 3px solid #090910;
+  box-shadow: 0 0 0 2px #ffffff, 2px 2px 0px var(--p5-crimson);
+  cursor: pointer;
+}
+
+/* Huss Meter Aura Animations */
 @keyframes fire-flicker {
   0%, 100% {
     box-shadow:
-      0 0 12px rgba(249, 115, 22, 0.7),
-      0 0 28px rgba(239, 68, 68, 0.55),
-      inset 0 0 10px rgba(254, 215, 170, 0.45);
+      0 0 12px rgba(196, 0, 32, 0.75),
+      0 0 26px rgba(31, 35, 99, 0.7),
+      inset 0 0 8px rgba(255, 255, 255, 0.3);
     transform: scaleY(1);
   }
   50% {
     box-shadow:
-      0 0 22px rgba(251, 146, 60, 0.95),
-      0 0 42px rgba(220, 38, 38, 0.8),
-      inset 0 0 16px rgba(254, 240, 138, 0.75);
-    transform: scaleY(1.03);
+      0 0 22px rgba(225, 29, 72, 0.95),
+      0 0 40px rgba(60, 68, 168, 0.85),
+      inset 0 0 14px rgba(254, 240, 138, 0.65);
+    transform: scaleY(1.02);
   }
 }
 
 @keyframes inferno-pulse {
   0%, 100% {
     box-shadow:
-      0 0 18px rgba(250, 204, 21, 0.9),
-      0 0 40px rgba(249, 115, 22, 0.9),
-      0 0 68px rgba(220, 38, 38, 0.85);
+      0 0 16px rgba(250, 204, 21, 0.9),
+      0 0 36px rgba(196, 0, 32, 0.9),
+      0 0 60px rgba(31, 35, 99, 0.9);
   }
   50% {
     box-shadow:
-      0 0 28px rgba(254, 240, 138, 1),
-      0 0 56px rgba(249, 115, 22, 1),
-      0 0 90px rgba(239, 68, 68, 0.95);
+      0 0 26px rgba(254, 240, 138, 1),
+      0 0 50px rgba(225, 29, 72, 1),
+      0 0 80px rgba(60, 68, 168, 0.95);
   }
 }
 
 .huss-aura-heating {
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+  box-shadow: 0 0 14px rgba(196, 0, 32, 0.5), 3px 3px 0px var(--p5-indigo);
 }
 
 .huss-aura-blazing {
@@ -43,3 +190,320 @@
 .huss-aura-max {
   animation: inferno-pulse 0.4s ease-in-out infinite;
 }
+
+/* Persona 5 Main Menu Animations */
+@keyframes p5-slam-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-72px) skewX(-12deg) scale(1.06);
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(8px) skewX(-12deg) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(-12deg) scale(1);
+  }
+}
+
+@keyframes p5-wedge-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-40px) scaleX(0.82);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scaleX(1);
+  }
+}
+
+@keyframes p5-star-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes p5-active-jiggle {
+  0%, 100% {
+    transform: translateX(10px) skewX(-12deg) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateX(14px) skewX(-12deg) rotate(-0.5deg);
+  }
+}
+
+.p5-menu-item-enter {
+  animation: p5-slam-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.p5-wedge-enter {
+  animation: p5-wedge-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+.p5-star-orbit {
+  animation: p5-star-spin 28s linear infinite;
+}
+
+.p5-menu-item-active {
+  animation: p5-active-jiggle 1.6s ease-in-out infinite;
+}
+
+/* Huss Meter Rapid Charging Sway & Wild Tier Progression */
+@keyframes huss-sway-mild {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  25% { transform: translateX(-1.5px) rotate(-0.3deg); }
+  75% { transform: translateX(1.5px) rotate(0.3deg); }
+}
+
+@keyframes huss-sway-blazing {
+  0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  20% { transform: translate(-3px, -1px) rotate(-0.7deg) scale(1.01); }
+  40% { transform: translate(3px, 1px) rotate(0.7deg) scale(1.015); }
+  60% { transform: translate(-2.5px, 1px) rotate(-0.5deg) scale(1.01); }
+  80% { transform: translate(2.5px, -1px) rotate(0.5deg) scale(1.015); }
+}
+
+@keyframes huss-sway-max {
+  0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1.01); }
+  15% { transform: translate(-5px, -2px) rotate(-1.2deg) scale(1.03); }
+  30% { transform: translate(5px, 2px) rotate(1.2deg) scale(1.02); }
+  45% { transform: translate(-4px, 2px) rotate(-1deg) scale(1.035); }
+  60% { transform: translate(4px, -2px) rotate(1deg) scale(1.02); }
+  75% { transform: translate(-3px, -1px) rotate(-0.8deg) scale(1.03); }
+  90% { transform: translate(3px, 1px) rotate(0.8deg) scale(1.02); }
+}
+
+.huss-sway-heating {
+  animation: huss-sway-mild 0.28s ease-in-out infinite;
+}
+
+.huss-sway-blazing {
+  animation: huss-sway-blazing 0.18s ease-in-out infinite, fire-flicker 0.55s ease-in-out infinite;
+}
+
+.huss-sway-max {
+  animation: huss-sway-max 0.12s ease-in-out infinite, inferno-pulse 0.35s ease-in-out infinite;
+}
+
+/* =========================================================
+   HUSSHUSSAN GRAPHIC-ZINE / KINETIC POSTER MAIN MENU
+   ========================================================= */
+
+.font-poster {
+  font-family: var(--font-anton), Impact, sans-serif;
+}
+
+.font-punch {
+  font-family: var(--font-archivo-black), Impact, sans-serif;
+}
+
+.zine-letter-outline {
+  -webkit-text-stroke: 3px #050507;
+  paint-order: stroke fill;
+}
+
+.zine-giant-outline {
+  color: transparent;
+  -webkit-text-stroke: 3px rgba(255, 255, 255, 0.92);
+  paint-order: stroke fill;
+}
+
+@keyframes zine-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes zine-drift-spin {
+  0% {
+    transform: translate3d(-14vw, 115vh, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(24vw, -28vh, 0) rotate(360deg);
+  }
+}
+
+@keyframes zine-drift-spin-reverse {
+  0% {
+    transform: translate3d(18vw, 115vh, 0) rotate(360deg);
+  }
+  100% {
+    transform: translate3d(-20vw, -28vh, 0) rotate(0deg);
+  }
+}
+
+@keyframes zine-wedge-slam {
+  0% {
+    opacity: 0;
+    transform: translateX(-110px) skewX(-14deg) scale(1.08);
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(10px) skewX(-2deg) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(0deg) scale(1);
+  }
+}
+
+@keyframes zine-shard-snap {
+  0% {
+    opacity: 0;
+    transform: translateX(-36px) scaleX(0.65);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(6px) scaleX(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scaleX(1);
+  }
+}
+
+@keyframes zine-strip-in {
+  0% {
+    opacity: 0;
+    transform: translateX(70px) rotate(6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotate(var(--strip-rot, -3deg));
+  }
+}
+
+@keyframes zine-active-pulse {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate(5px, -2px) scale(1.02);
+  }
+}
+
+.animate-zine-slam {
+  animation: zine-wedge-slam 420ms cubic-bezier(0.18, 1.2, 0.32, 1) both;
+}
+
+.animate-zine-shard {
+  animation: zine-shard-snap 220ms cubic-bezier(0.2, 1.3, 0.35, 1) both;
+}
+
+.animate-zine-strip {
+  animation: zine-strip-in 480ms cubic-bezier(0.18, 1.15, 0.3, 1) both;
+}
+
+.animate-zine-active {
+  animation: zine-active-pulse 1.5s ease-in-out infinite;
+}
+
+/* =========================================================
+   ACTION MANGA HALFTONES & SELECTION IMPACT EFFECTS
+   ========================================================= */
+
+.manga-halftone-ink {
+  background-image: radial-gradient(circle, #090b1a 2.2px, transparent 2.4px);
+  background-size: 9px 9px;
+}
+
+.manga-halftone-blaze {
+  background-image: radial-gradient(circle, #ff5a00 2px, transparent 2.2px);
+  background-size: 8px 8px;
+}
+
+.manga-halftone-chalk {
+  background-image: radial-gradient(circle, rgba(247, 245, 239, 0.35) 1.8px, transparent 2px);
+  background-size: 9px 9px;
+}
+
+@keyframes manga-border-impact {
+  0% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  40% {
+    opacity: 0.92;
+    transform: scale(0.99);
+  }
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+}
+
+@keyframes manga-corner-snap {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes manga-rattle {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-4px, 2px) rotate(-1deg); }
+  45% { transform: translate(5px, -2px) rotate(1deg); }
+  70% { transform: translate(-2px, 1px) rotate(-0.5deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+.animate-manga-border-impact {
+  animation: manga-border-impact 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-manga-corner-snap {
+  animation: manga-corner-snap 260ms cubic-bezier(0.2, 1.3, 0.35, 1) both;
+}
+
+.animate-manga-rattle {
+  animation: manga-rattle 220ms linear both;
+}
+
+.font-editorial {
+  font-family: var(--font-cinzel), Georgia, serif;
+}
+
+.editorial-hollow-type {
+  color: transparent;
+  -webkit-text-stroke: 2px #f5f4f0;
+  paint-order: stroke fill;
+}
+
+@keyframes brush-whip-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-48px) scaleX(0.45) rotate(-3deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(6px) scaleX(1.04) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scaleX(1) rotate(-1deg);
+  }
+}
+
+.animate-brush-whip {
+  transform-origin: left center;
+  animation: brush-whip-in 260ms cubic-bezier(0.18, 1.25, 0.32, 1) both;
+}
+
+
+
+

@@ -1,50 +1,93 @@
-import Link from "next/link";
-import { Flame, Play, Settings, Users } from "lucide-react";
-import { LiveLeaderboard } from "@/components/LiveLeaderboard";
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ComicArenaBackdrop } from "@/components/menu/ComicArenaBackdrop";
+import {
+  COMIC_MENU_ITEMS,
+  ComicMenuStack,
+  type MenuItemId,
+} from "@/components/menu/ComicMenuStack";
 
 export default function HomePage() {
+  const router = useRouter();
+  const [activeId, setActiveId] = useState<MenuItemId>("play");
+  const [parallax, setParallax] = useState<{ x: number; y: number }>({
+    x: 0,
+    y: 0,
+  });
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        setActiveId((current) => {
+          const idx = COMIC_MENU_ITEMS.findIndex((item) => item.id === current);
+          const nextIdx =
+            e.key === "ArrowDown"
+              ? (idx + 1) % COMIC_MENU_ITEMS.length
+              : (idx - 1 + COMIC_MENU_ITEMS.length) % COMIC_MENU_ITEMS.length;
+          return COMIC_MENU_ITEMS[nextIdx].id;
+        });
+      } else if (e.key === "Enter") {
+        const active = COMIC_MENU_ITEMS.find((item) => item.id === activeId);
+        if (
+          active &&
+          document.activeElement?.tagName !== "A" &&
+          document.activeElement?.tagName !== "BUTTON"
+        ) {
+          router.push(active.href);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeId, router]);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    setParallax({ x: nx, y: ny });
+  };
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-4xl flex-col items-center justify-center gap-10 px-6 py-12">
-      <div className="text-center">
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-orange-500/40 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-orange-300">
-          <Flame className="h-3.5 w-3.5" />
-          No Login • Instant Browser Multiplayer
+    <main
+      onPointerMove={handlePointerMove}
+      className="relative flex min-h-screen w-full items-center overflow-hidden px-6 py-12 sm:px-12 lg:px-16"
+    >
+      <ComicArenaBackdrop
+        parallaxX={parallax.x}
+        parallaxY={parallax.y}
+        activeId={activeId}
+      />
+
+      <div className="relative z-20 mx-auto flex w-full max-w-7xl flex-col-reverse items-start justify-between gap-14 lg:flex-row lg:items-center lg:gap-8">
+        {/* LEFT-CENTER: Fanned Razor-Wedge Comic Menu */}
+        <div className="w-full max-w-lg lg:pl-4">
+          <ComicMenuStack activeId={activeId} onSelect={setActiveId} />
         </div>
-        <h1 className="bg-gradient-to-r from-amber-300 via-orange-500 to-red-500 bg-clip-text text-5xl font-black tracking-tight text-transparent sm:text-6xl">
-          HUSSHUSSAN
-        </h1>
-        <p className="mt-3 max-w-md text-sm text-zinc-400">
-          Who husses the fastest, hardest, and loudest? Powered by your microphone
-          and webcam arm-movement tracking.
-        </p>
-      </div>
 
-      <nav className="flex w-full max-w-sm flex-col gap-3">
-        <Link
-          href="/play"
-          className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-red-600 px-6 py-3.5 text-base font-bold text-white shadow-lg shadow-orange-600/25 transition hover:brightness-110"
+        {/* RIGHT: Bold Modern Comic Cut-Out Title (No COMMAND SELECT, No Bottom Text) */}
+        <section
+          aria-label="HussHussan"
+          className="relative flex w-full flex-col items-end lg:w-auto"
         >
-          <Play className="h-5 w-5 fill-current" />
-          Play
-        </Link>
-        <Link
-          href="/settings"
-          className="flex items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-6 py-3 text-sm font-semibold text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
-        >
-          <Settings className="h-4 w-4" />
-          Settings
-        </Link>
-        <Link
-          href="/credits"
-          className="flex items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-6 py-3 text-sm font-semibold text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800"
-        >
-          <Users className="h-4 w-4" />
-          Credits
-        </Link>
-      </nav>
-
-      <div className="w-full max-w-md">
-        <LiveLeaderboard />
+          <div
+            style={{ "--strip-rot": "-4deg" } as React.CSSProperties}
+            className="animate-zine-strip border-[5px] border-[#090a0d] bg-[#090a0d] px-6 py-3 shadow-[10px_10px_0px_#00e08e]"
+          >
+            <h1 className="font-poster flex items-center text-6xl uppercase leading-none tracking-[0.04em] text-[#f5f5f5] sm:text-7xl xl:text-8xl">
+              <span>HUSS</span>
+              <span className="mx-1.5 inline-block rotate-3 bg-[#00e08e] px-2.5 py-0.5 text-[#090a0d]">
+                H
+              </span>
+              <span>USSAN</span>
+            </h1>
+          </div>
+        </section>
       </div>
     </main>
   );

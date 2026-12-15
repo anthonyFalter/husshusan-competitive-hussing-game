@@ -22,9 +22,19 @@ export class HussAudioAnalyzer {
     this.gain = options.gain ?? 2.2;
   }
 
-  async attachStream(stream: MediaStream): Promise<void> {
+  async attachStream(
+    stream: MediaStream,
+    onStateChange?: (state: AudioContextState) => void
+  ): Promise<void> {
     this.stop();
     this.audioContext = new AudioContext();
+    if (onStateChange) {
+      this.audioContext.onstatechange = () => {
+        if (this.audioContext) {
+          onStateChange(this.audioContext.state);
+        }
+      };
+    }
     this.analyser = this.audioContext.createAnalyser();
     this.analyser.fftSize = 1024;
     this.analyser.smoothingTimeConstant = 0.65;
@@ -32,6 +42,22 @@ export class HussAudioAnalyzer {
     this.source = this.audioContext.createMediaStreamSource(stream);
     this.source.connect(this.analyser);
     this.dataArray = new Uint8Array(new ArrayBuffer(this.analyser.fftSize));
+    if (this.audioContext.state === "suspended") {
+      await this.audioContext.resume().catch(() => {});
+    }
+    onStateChange?.(this.audioContext.state);
+  }
+
+  isSuspended(): boolean {
+    return this.audioContext?.state === "suspended";
+  }
+
+  async resume(): Promise<boolean> {
+    if (!this.audioContext) return false;
+    if (this.audioContext.state === "suspended") {
+      await this.audioContext.resume().catch(() => {});
+    }
+    return this.audioContext.state === "running";
   }
 
   /**
@@ -39,6 +65,9 @@ export class HussAudioAnalyzer {
    */
   sampleIntensity(): number {
     if (!this.analyser || !this.dataArray) return 0;
+    if (this.audioContext?.state === "suspended") {
+      return 0;
+    }
 
     this.analyser.getByteTimeDomainData(this.dataArray);
     let sumSquares = 0;

@@ -19,14 +19,42 @@ try {
 const dev = process.env.NODE_ENV !== "production";
 const hostname = process.env.HOSTNAME || "localhost";
 const port = Number(process.env.PORT || 3000);
-const corsOrigin = process.env.CORS_ALLOWED_ORIGIN || `http://${hostname}:${port}`;
+const rawCorsOrigin = process.env.CORS_ALLOWED_ORIGIN || "";
+const allowedOrigins = rawCorsOrigin
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
 const defaultRoundSeconds = Number(process.env.NEXT_PUBLIC_DEFAULT_ROUND_SECONDS || 20);
+
+function isOriginAllowed(origin: string | undefined): boolean {
+  if (!origin) return true;
+  if (allowedOrigins.includes("*")) return true;
+  if (allowedOrigins.includes(origin)) return true;
+  if (dev) {
+    try {
+      const { hostname: reqHost } = new URL(origin);
+      if (
+        reqHost === "localhost" ||
+        reqHost === "127.0.0.1" ||
+        reqHost.startsWith("192.168.") ||
+        reqHost.startsWith("10.") ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(reqHost)
+      ) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return allowedOrigins.length === 0;
+}
 
 const app = next({ dev, hostname, port });
 const handler = app.getRequestHandler();
 
 const rooms = new Map<string, RoomState>();
 const roomTimers = new Map<string, NodeJS.Timeout>();
+const roomBroadcastTimers = new Map<string, NodeJS.Timeout>();
 const leaderboard = new Map<string, LeaderboardEntry>();
 
 function generateRoomCode(): string {
@@ -52,8 +80,25 @@ function clearRoomTimer(code: string): void {
   }
 }
 
+function scheduleRoomBroadcast(io: Server, room: RoomState): void {
+  if (roomBroadcastTimers.has(room.code)) return;
+
+  const timer = setTimeout(() => {
+    roomBroadcastTimers.delete(room.code);
+    if (rooms.get(room.code) === room) {
+      io.to(room.code).emit("room:state", room);
+    }
+  }, 50);
+  roomBroadcastTimers.set(room.code, timer);
+}
+
 function finalizeMatch(io: Server, room: RoomState): void {
   clearRoomTimer(room.code);
+  const broadcastTimer = roomBroadcastTimers.get(room.code);
+  if (broadcastTimer) {
+    clearTimeout(broadcastTimer);
+    roomBroadcastTimers.delete(room.code);
+  }
   room.status = "finished";
 
   if (room.players.length > 0) {
@@ -138,9 +183,17 @@ app.prepare().then(() => {
   const httpServer = createServer(handler);
   const io = new Server(httpServer, {
     cors: {
-      origin: corsOrigin,
+      origin: (origin, callback) => {
+        if (isOriginAllowed(origin)) {
+          callback(null, true);
+        } else {
+          callback(new Error(`Origin ${origin} not allowed by CORS`));
+        }
+      },
       methods: ["GET", "POST"],
     },
+    pingInterval: 15_000,
+    pingTimeout: 3_000,
   });
 
   io.on("connection", (socket) => {
@@ -190,6 +243,7 @@ app.prepare().then(() => {
         rooms.set(code, room);
         socket.join(code);
         io.to(code).emit("room:state", room);
+        console.log(`[room:create] ${code} by ${host.nickname} (${socket.id})`);
         callback?.({ ok: true, code });
       }
     );
@@ -203,6 +257,7 @@ app.prepare().then(() => {
         const code = payload.code.trim().toUpperCase();
         const room = rooms.get(code);
         if (!room) {
+          console.log(`[room:join] NOT FOUND: "${code}" | active rooms: [${Array.from(rooms.keys()).join(", ")}]`);
           callback?.({ ok: false, error: "Room not found. Check the code and try again." });
           return;
         }
@@ -333,7 +388,21 @@ app.prepare().then(() => {
       player.audioIntensity = Math.max(0, Math.min(1, payload.audioIntensity));
       player.motionIntensity = Math.max(0, Math.min(1, payload.motionIntensity));
 
-      io.to(room.code).emit("room:state", room);
+      scheduleRoomBroadcast(io, room);
+    });
+
+    socket.on("video:frame", (payload: { code: string; frame: string }) => {
+      if (!payload?.code || typeof payload.frame !== "string") return;
+      if (payload.frame.length > 65_000) return;
+      const cleaned = payload.code.trim().toUpperCase();
+      const room = rooms.get(cleaned);
+      if (!room) return;
+      if (!room.players.some((p) => p.id === socket.id)) return;
+
+      socket.to(cleaned).emit("video:frame", {
+        playerId: socket.id,
+        frame: payload.frame,
+      });
     });
 
     socket.on("disconnect", () => {

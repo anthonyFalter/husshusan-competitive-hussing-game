@@ -22,14 +22,25 @@ export class HussPoseTracker {
     if (this.landmarker) return;
 
     const vision = await FilesetResolver.forVisionTasks(publicEnv.mediapipeWasmUrl);
-    this.landmarker = await PoseLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath: publicEnv.poseModelUrl,
-        delegate: "GPU",
-      },
-      runningMode: "VIDEO",
-      numPoses: 1,
-    });
+    try {
+      this.landmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: publicEnv.poseModelUrl,
+          delegate: "GPU",
+        },
+        runningMode: "VIDEO",
+        numPoses: 1,
+      });
+    } catch {
+      this.landmarker = await PoseLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: publicEnv.poseModelUrl,
+          delegate: "CPU",
+        },
+        runningMode: "VIDEO",
+        numPoses: 1,
+      });
+    }
   }
 
   /**
