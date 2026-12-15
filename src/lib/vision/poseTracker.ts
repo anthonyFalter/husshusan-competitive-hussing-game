@@ -4,21 +4,19 @@ import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { publicEnv } from "@/lib/env";
 
 interface ArmSnapshot {
-  leftWristY: number;
-  rightWristY: number;
-  leftElbowY: number;
-  rightElbowY: number;
-  timestampMs: number;
+  leftForearmAngleDeg: number;
+  rightForearmAngleDeg: number;
 }
+
+const TARGET_FOREARM_ANGLE_DEG = 45;
+const FOREARM_ANGLE_TOLERANCE_DEG = 5;
 
 /**
  * Client-side Computer Vision tracker using MediaPipe PoseLandmarker to
- * measure traditional hussing arm movement velocity & intensity locally.
+ * detect whether both forearms are held at a 45-degree angle locally.
  */
 export class HussPoseTracker {
   private landmarker: PoseLandmarker | null = null;
-  private previous: ArmSnapshot | null = null;
-  private smoothedIntensity = 0;
 
   async init(): Promise<void> {
     if (this.landmarker) return;
@@ -35,49 +33,56 @@ export class HussPoseTracker {
   }
 
   /**
-   * Processes a video frame and returns normalized 0..1 arm motion intensity.
+   * Processes a video frame and returns 1 only when both forearms are at 45 degrees.
    */
-  detectMotionIntensity(video: HTMLVideoElement, timestampMs: number): number {
+  detectPoseIntensity(video: HTMLVideoElement, timestampMs: number): number {
     if (!this.landmarker || video.readyState < 2) return 0;
 
-    const result = this.landmarker.detectForVideo(video, timestampMs);
-    const landmarks = result.landmarks?.[0];
-    if (!landmarks || landmarks.length < 17) {
-      this.smoothedIntensity *= 0.85;
-      return this.smoothedIntensity;
+    let result;
+    try {
+      result = this.landmarker.detectForVideo(video, timestampMs);
+    } catch {
+      return 0;
     }
+    const landmarks = result.landmarks?.[0];
+    if (!landmarks || landmarks.length < 17) return 0;
 
     // MediaPipe Pose indices: 13=left_elbow, 14=right_elbow, 15=left_wrist, 16=right_wrist
+    const leftJointsVisible =
+      isLandmarkVisible(landmarks[13]) && isLandmarkVisible(landmarks[15]);
+    const rightJointsVisible =
+      isLandmarkVisible(landmarks[14]) && isLandmarkVisible(landmarks[16]);
+    if (!leftJointsVisible || !rightJointsVisible) return 0;
+
     const current: ArmSnapshot = {
-      leftElbowY: landmarks[13].y,
-      rightElbowY: landmarks[14].y,
-      leftWristY: landmarks[15].y,
-      rightWristY: landmarks[16].y,
-      timestampMs,
+      leftForearmAngleDeg: getForearmAngleDeg(landmarks[13], landmarks[15]),
+      rightForearmAngleDeg: getForearmAngleDeg(landmarks[14], landmarks[16]),
     };
 
-    if (this.previous) {
-      const dt = Math.max(0.016, (current.timestampMs - this.previous.timestampMs) / 1000);
-      const wristDelta =
-        Math.abs(current.leftWristY - this.previous.leftWristY) +
-        Math.abs(current.rightWristY - this.previous.rightWristY);
-      const elbowDelta =
-        Math.abs(current.leftElbowY - this.previous.leftElbowY) +
-        Math.abs(current.rightElbowY - this.previous.rightElbowY);
-
-      const velocity = (wristDelta * 0.7 + elbowDelta * 0.3) / dt;
-      const instantIntensity = Math.min(1, velocity / 3.2);
-      this.smoothedIntensity = this.smoothedIntensity * 0.65 + instantIntensity * 0.35;
-    }
-
-    this.previous = current;
-    return this.smoothedIntensity;
+    const leftAtTarget = isAtTargetAngle(current.leftForearmAngleDeg);
+    const rightAtTarget = isAtTargetAngle(current.rightForearmAngleDeg);
+    return leftAtTarget && rightAtTarget ? 1 : 0;
   }
 
   dispose(): void {
     this.landmarker?.close();
     this.landmarker = null;
-    this.previous = null;
-    this.smoothedIntensity = 0;
   }
+}
+
+function getForearmAngleDeg(
+  elbow: { x: number; y: number },
+  wrist: { x: number; y: number }
+): number {
+  const horizontalDelta = Math.abs(wrist.x - elbow.x);
+  const verticalDelta = Math.abs(wrist.y - elbow.y);
+  return (Math.atan2(verticalDelta, horizontalDelta) * 180) / Math.PI;
+}
+
+function isAtTargetAngle(angleDeg: number): boolean {
+  return Math.abs(angleDeg - TARGET_FOREARM_ANGLE_DEG) <= FOREARM_ANGLE_TOLERANCE_DEG;
+}
+
+function isLandmarkVisible(landmark: { visibility?: number }): boolean {
+  return landmark.visibility === undefined || landmark.visibility >= 0.5;
 }
