@@ -16,6 +16,7 @@ import {
 import { HussMeter } from "@/components/HussMeter";
 import { LiveLeaderboard } from "@/components/LiveLeaderboard";
 import { HussAudioAnalyzer } from "@/lib/audio/hussAudioAnalyzer";
+import { HussLocalRecognizer } from "@/lib/audio/hussLocalRecognizer";
 import { HussSpeechRecognizer } from "@/lib/audio/hussSpeechRecognizer";
 import { computeCombinedHussRate, nextHussMeterValue } from "@/lib/game/hussScoring";
 import { loadSettings, saveLocalStreak } from "@/lib/settings";
@@ -32,12 +33,19 @@ export default function RoomPage() {
   const [roomError, setRoomError] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const [cvReady, setCvReady] = useState(false);
+  const [voiceDetected, setVoiceDetected] = useState(false);
+  const [recognizedPhrase, setRecognizedPhrase] = useState("");
+  const [micLevel, setMicLevel] = useState(0);
+  const [localVoiceStatus, setLocalVoiceStatus] = useState<
+    "idle" | "loading" | "ready" | "error"
+  >("idle");
   const [copied, setCopied] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioRef = useRef<HussAudioAnalyzer | null>(null);
   const speechRecognizerRef = useRef<HussSpeechRecognizer | null>(null);
+  const localRecognizerRef = useRef<HussLocalRecognizer | null>(null);
   const poseRef = useRef<HussPoseTracker | null>(null);
   const meterRef = useRef(0);
   const scoreRef = useRef(0);
@@ -108,9 +116,33 @@ export default function RoomPage() {
             "Speech recognition is unavailable in this browser. Use a browser that supports the Web Speech API."
           );
         }
-        const speechRecognizer = new HussSpeechRecognizer((message) => {
-          if (!cancelled) setMediaError(message);
+        const localRecognizer = new HussLocalRecognizer(stream, {
+          onPhraseDetected: () => {
+            if (!cancelled) {
+              speechRecognizerRef.current?.markHussDetected();
+            }
+          },
+          onTranscript: (text) => {
+            if (!cancelled) setRecognizedPhrase(text.trim());
+          },
+          onStatusChange: (status) => {
+            if (!cancelled) setLocalVoiceStatus(status);
+          },
+          onError: (message) => {
+            if (!cancelled) setMediaError(message);
+          },
         });
+        localRecognizerRef.current = localRecognizer;
+        void localRecognizer.start();
+
+        const speechRecognizer = new HussSpeechRecognizer(
+          (message) => {
+            if (!cancelled) setMediaError(message);
+          },
+          () => {
+            if (!cancelled) void localRecognizer.start();
+          }
+        );
         speechRecognizer.start();
         speechRecognizerRef.current = speechRecognizer;
 
@@ -141,6 +173,8 @@ export default function RoomPage() {
       audioRef.current = null;
       speechRecognizerRef.current?.stop();
       speechRecognizerRef.current = null;
+      localRecognizerRef.current?.stop();
+      localRecognizerRef.current = null;
       poseRef.current?.dispose();
       poseRef.current = null;
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -154,6 +188,31 @@ export default function RoomPage() {
       videoRef.current.srcObject = streamRef.current;
       void videoRef.current.play().catch(() => {});
     }
+  }, [room?.status]);
+
+  // Keep voice recognition active in the lobby so players can verify the cue
+  // before the match starts.
+  useEffect(() => {
+    if (!room || room.status === "finished") {
+      setVoiceDetected(false);
+      return;
+    }
+
+    let rafId = 0;
+    let lastCheckMs = 0;
+    const tick = (nowMs: number) => {
+      if (nowMs - lastCheckMs >= 100) {
+        lastCheckMs = nowMs;
+        setMicLevel(audioRef.current?.sampleIntensity() ?? 0);
+        const detected =
+          (speechRecognizerRef.current?.consumeHussSignal(nowMs) ?? 0) > 0;
+        setVoiceDetected((current) => (current === detected ? current : detected));
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
   }, [room?.status]);
 
   // Persist local win streak when match finishes
@@ -276,6 +335,30 @@ export default function RoomPage() {
 
         <div className="text-xs text-zinc-400">
           CV: {cvReady ? <span className="text-emerald-400">Ready</span> : "Loading..."}
+        </div>
+        <div className="text-xs text-zinc-400">
+          Mic:{" "}
+          <span className="inline-flex h-2 w-16 overflow-hidden rounded-full bg-zinc-800 align-middle">
+            <span
+              className="block h-full bg-emerald-400 transition-[width]"
+              style={{ width: `${Math.round(micLevel * 100)}%` }}
+            />
+          </span>
+        </div>
+        <div className="text-xs text-zinc-400">
+          Voice:{" "}
+          {voiceDetected ? (
+            <span className="text-emerald-400">Huss detected</span>
+          ) : localVoiceStatus === "loading" ? (
+            <span className="text-amber-300">Loading local voice model...</span>
+          ) : localVoiceStatus === "ready" ? (
+            <span className="text-emerald-400">Local voice ready</span>
+          ) : (
+            <span>Waiting for “huss”</span>
+          )}
+          {recognizedPhrase && (
+            <span className="ml-2 text-zinc-500">Heard: {recognizedPhrase}</span>
+          )}
         </div>
       </header>
 
