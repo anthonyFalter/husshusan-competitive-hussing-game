@@ -16,6 +16,7 @@ import {
 import { HussMeter } from "@/components/HussMeter";
 import { LiveLeaderboard } from "@/components/LiveLeaderboard";
 import { HussAudioAnalyzer } from "@/lib/audio/hussAudioAnalyzer";
+import { HussSpeechRecognizer } from "@/lib/audio/hussSpeechRecognizer";
 import { computeCombinedHussRate, nextHussMeterValue } from "@/lib/game/hussScoring";
 import {
   loadLocalStreak,
@@ -49,6 +50,7 @@ export default function RoomPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const audioRef = useRef<HussAudioAnalyzer | null>(null);
+  const speechRecognizerRef = useRef<HussSpeechRecognizer | null>(null);
   const poseRef = useRef<HussPoseTracker | null>(null);
   const meterRef = useRef(0);
   const scoreRef = useRef(0);
@@ -155,6 +157,17 @@ export default function RoomPage() {
         });
         audioRef.current = audioAnalyzer;
 
+        if (!HussSpeechRecognizer.isSupported()) {
+          throw new Error(
+            "Speech recognition is unavailable in this browser. Use a browser that supports the Web Speech API."
+          );
+        }
+        const speechRecognizer = new HussSpeechRecognizer((message) => {
+          if (!cancelled) setMediaError(message);
+        });
+        speechRecognizer.start();
+        speechRecognizerRef.current = speechRecognizer;
+
         const poseTracker = new HussPoseTracker();
         await poseTracker.init();
         if (!cancelled) {
@@ -163,10 +176,12 @@ export default function RoomPage() {
         } else {
           poseTracker.dispose();
         }
-      } catch {
+      } catch (error) {
         if (!cancelled) {
           setMediaError(
-            "Camera or microphone permission denied. Enable both in browser settings to huss."
+            error instanceof Error
+              ? error.message
+              : "Camera or microphone permission denied. Enable both in browser settings to huss."
           );
         }
       }
@@ -178,6 +193,8 @@ export default function RoomPage() {
       cancelled = true;
       audioRef.current?.stop();
       audioRef.current = null;
+      speechRecognizerRef.current?.stop();
+      speechRecognizerRef.current = null;
       poseRef.current?.dispose();
       poseRef.current = null;
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -266,10 +283,11 @@ export default function RoomPage() {
       const dt = Math.min(0.1, Math.max(0.008, (nowMs - lastFrameMs) / 1000));
       lastFrameMs = nowMs;
 
-      const audioIntensity = audioRef.current?.sampleIntensity() ?? 0;
+      const audioIntensity =
+        speechRecognizerRef.current?.consumeHussSignal(nowMs) ?? 0;
       const motionIntensity =
         videoRef.current && poseRef.current
-          ? poseRef.current.detectMotionIntensity(videoRef.current, nowMs)
+          ? poseRef.current.detectPoseIntensity(videoRef.current, nowMs)
           : 0;
 
       const combinedRate = computeCombinedHussRate({
