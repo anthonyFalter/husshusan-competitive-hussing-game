@@ -288,3 +288,222 @@
 .huss-sway-max {
   animation: huss-sway-max 0.12s ease-in-out infinite, inferno-pulse 0.35s ease-in-out infinite;
 }
+
+/* =========================================================
+   HUSSHUSSAN GRAPHIC-ZINE / KINETIC POSTER MAIN MENU
+   ========================================================= */
+
+.font-poster {
+  font-family: var(--font-anton), Impact, sans-serif;
+}
+
+.font-punch {
+  font-family: var(--font-archivo-black), Impact, sans-serif;
+}
+
+.zine-letter-outline {
+  -webkit-text-stroke: 3px #050507;
+  paint-order: stroke fill;
+}
+
+.zine-giant-outline {
+  color: transparent;
+  -webkit-text-stroke: 3px rgba(255, 255, 255, 0.92);
+  paint-order: stroke fill;
+}
+
+@keyframes zine-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes zine-drift-spin {
+  0% {
+    transform: translate3d(-14vw, 115vh, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(24vw, -28vh, 0) rotate(360deg);
+  }
+}
+
+@keyframes zine-drift-spin-reverse {
+  0% {
+    transform: translate3d(18vw, 115vh, 0) rotate(360deg);
+  }
+  100% {
+    transform: translate3d(-20vw, -28vh, 0) rotate(0deg);
+  }
+}
+
+@keyframes zine-wedge-slam {
+  0% {
+    opacity: 0;
+    transform: translateX(-110px) skewX(-14deg) scale(1.08);
+  }
+  70% {
+    opacity: 1;
+    transform: translateX(10px) skewX(-2deg) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(0deg) scale(1);
+  }
+}
+
+@keyframes zine-shard-snap {
+  0% {
+    opacity: 0;
+    transform: translateX(-36px) scaleX(0.65);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(6px) scaleX(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scaleX(1);
+  }
+}
+
+@keyframes zine-strip-in {
+  0% {
+    opacity: 0;
+    transform: translateX(70px) rotate(6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotate(var(--strip-rot, -3deg));
+  }
+}
+
+@keyframes zine-active-pulse {
+  0%, 100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  50% {
+    transform: translate(5px, -2px) scale(1.02);
+  }
+}
+
+.animate-zine-slam {
+  animation: zine-wedge-slam 420ms cubic-bezier(0.18, 1.2, 0.32, 1) both;
+}
+
+.animate-zine-shard {
+  animation: zine-shard-snap 220ms cubic-bezier(0.2, 1.3, 0.35, 1) both;
+}
+
+.animate-zine-strip {
+  animation: zine-strip-in 480ms cubic-bezier(0.18, 1.15, 0.3, 1) both;
+}
+
+.animate-zine-active {
+  animation: zine-active-pulse 1.5s ease-in-out infinite;
+}
+
+/* =========================================================
+   ACTION MANGA HALFTONES & SELECTION IMPACT EFFECTS
+   ========================================================= */
+
+.manga-halftone-ink {
+  background-image: radial-gradient(circle, #090b1a 2.2px, transparent 2.4px);
+  background-size: 9px 9px;
+}
+
+.manga-halftone-blaze {
+  background-image: radial-gradient(circle, #ff5a00 2px, transparent 2.2px);
+  background-size: 8px 8px;
+}
+
+.manga-halftone-chalk {
+  background-image: radial-gradient(circle, rgba(247, 245, 239, 0.35) 1.8px, transparent 2px);
+  background-size: 9px 9px;
+}
+
+@keyframes manga-border-impact {
+  0% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  40% {
+    opacity: 0.92;
+    transform: scale(0.99);
+  }
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+}
+
+@keyframes manga-corner-snap {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes manga-rattle {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-4px, 2px) rotate(-1deg); }
+  45% { transform: translate(5px, -2px) rotate(1deg); }
+  70% { transform: translate(-2px, 1px) rotate(-0.5deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+.animate-manga-border-impact {
+  animation: manga-border-impact 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-manga-corner-snap {
+  animation: manga-corner-snap 260ms cubic-bezier(0.2, 1.3, 0.35, 1) both;
+}
+
+.animate-manga-rattle {
+  animation: manga-rattle 220ms linear both;
+}
+
+.font-editorial {
+  font-family: var(--font-cinzel), Georgia, serif;
+}
+
+.editorial-hollow-type {
+  color: transparent;
+  -webkit-text-stroke: 2px #f5f4f0;
+  paint-order: stroke fill;
+}
+
+@keyframes brush-whip-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-48px) scaleX(0.45) rotate(-3deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(6px) scaleX(1.04) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scaleX(1) rotate(-1deg);
+  }
+}
+
+.animate-brush-whip {
+  transform-origin: left center;
+  animation: brush-whip-in 260ms cubic-bezier(0.18, 1.25, 0.32, 1) both;
+}
+
+
+
+
