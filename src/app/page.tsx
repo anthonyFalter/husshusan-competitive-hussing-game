@@ -12,6 +12,7 @@ import {
 export default function HomePage() {
   const router = useRouter();
   const [activeId, setActiveId] = useState<MenuItemId>("play");
+  const [isMenuHovered, setIsMenuHovered] = useState(false);
   const [parallax, setParallax] = useState<{ x: number; y: number }>({
     x: 0,
     y: 0,
@@ -62,12 +63,17 @@ export default function HomePage() {
         parallaxX={parallax.x}
         parallaxY={parallax.y}
         activeId={activeId}
+        isMenuHovered={isMenuHovered}
       />
 
       <div className="relative z-20 mx-auto flex w-full max-w-7xl flex-col-reverse items-start justify-between gap-14 lg:flex-row lg:items-center lg:gap-8">
         {/* LEFT-CENTER: Fanned Razor-Wedge Comic Menu */}
         <div className="w-full max-w-lg lg:pl-4">
-          <ComicMenuStack activeId={activeId} onSelect={setActiveId} />
+          <ComicMenuStack
+            activeId={activeId}
+            onSelect={setActiveId}
+            onHoverChange={setIsMenuHovered}
+          />
         </div>
 
         {/* RIGHT: Bold Modern Comic Cut-Out Title (No COMMAND SELECT, No Bottom Text) */}

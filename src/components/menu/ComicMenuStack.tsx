@@ -119,9 +119,10 @@ function GeometricGlyph({
 interface ComicMenuStackProps {
   activeId: MenuItemId;
   onSelect: (id: MenuItemId) => void;
+  onHoverChange?: (hovered: boolean) => void;
 }
 
-export function ComicMenuStack({ activeId, onSelect }: ComicMenuStackProps) {
+export function ComicMenuStack({ activeId, onSelect, onHoverChange }: ComicMenuStackProps) {
   return (
     <nav aria-label="Main Menu" className="relative z-30 flex w-full max-w-lg flex-col gap-7">
       {COMIC_MENU_ITEMS.map((item, index) => {
@@ -133,22 +134,13 @@ export function ComicMenuStack({ activeId, onSelect }: ComicMenuStackProps) {
             style={{ animationDelay: `${index * 80}ms` }}
             className={`animate-zine-slam relative ${item.angleClass}`}
           >
-            {/* Active Chaotic Manga Border Effects: Halftone Aura + Spiky Emerald/White Burst */}
+            {/* Active Chaotic Manga Border Effects: Spiky Emerald/White Burst */}
             {isActive && (
               <div
                 key={`fx-${item.id}`}
                 aria-hidden="true"
                 className="animate-manga-rattle pointer-events-none absolute -inset-x-6 -inset-y-4 z-0"
               >
-                {/* Halftone Screentone Shadow Strip */}
-                <div
-                  className="absolute -bottom-3 -left-3 -right-2 top-3 opacity-85"
-                  style={{
-                    backgroundImage: "radial-gradient(circle, #00e08e 2px, transparent 2.2px)",
-                    backgroundSize: "8px 8px",
-                    clipPath: "polygon(0% 14%, 100% 0%, 96% 100%, 4% 88%)",
-                  }}
-                />
                 {/* Jagged Manga Action Spikes Bursting off the Button Edges */}
                 <svg
                   viewBox="0 0 520 130"
@@ -189,7 +181,11 @@ export function ComicMenuStack({ activeId, onSelect }: ComicMenuStackProps) {
                 <Link
                   id={`menu-link-${item.id}`}
                   href={item.href}
-                  onMouseEnter={() => onSelect(item.id)}
+                  onMouseEnter={() => {
+                    onSelect(item.id);
+                    onHoverChange?.(true);
+                  }}
+                  onMouseLeave={() => onHoverChange?.(false)}
                   onFocus={() => onSelect(item.id)}
                   style={{ clipPath: item.wedgePolygon }}
                   className="group flex w-full items-center gap-4 bg-[#090a0d] px-7 py-4 text-[#f5f5f5] transition-colors duration-150 hover:bg-[#14171f]"
