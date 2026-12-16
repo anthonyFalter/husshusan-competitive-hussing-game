@@ -6,7 +6,7 @@ const SAMPLE_RATE = 16_000;
 const CHUNK_DURATION_MS = 1_000;
 const WINDOW_SECONDS = 2;
 const SPEECH_ENERGY_THRESHOLD = 0.0025;
-const HUSS_SIGNAL_WINDOW_MS = 2_500;
+const HUSS_SIGNAL_WINDOW_MS = 1_500;
 const MODEL_ID = "onnx-community/whisper-tiny.en";
 const HUSS_WORD_VARIANTS = new Set([
   "huss",
@@ -15,17 +15,8 @@ const HUSS_WORD_VARIANTS = new Set([
   "hus",
   "huhs",
   "huz",
-  "us",
-  "uss",
-  "as",
-  "ass",
-  "has",
-  "hash",
-  "you",
-  "yoo",
-  "yew",
-  "yo",
 ]);
+const REPEATED_HUSS_WORD_VARIANTS = new Set(["us", "uss"]);
 
 export interface HussLocalRecognizerOptions {
   onPhraseDetected: () => void;
@@ -172,7 +163,7 @@ export class HussLocalRecognizer {
         if (!transcriber) return;
         const result = await transcriber(this.rollingSamples, {
           temperature: 0,
-          initial_prompt: "huss huss huss",
+          initial_prompt: "huss",
           max_new_tokens: 32,
           num_beams: 1,
         });
@@ -264,5 +255,12 @@ export function containsHussWord(text: string): boolean {
     .replace(/[^a-z\s]/g, "")
     .replace(/\s+/g, " ");
   const words = phrase.split(" ").filter(Boolean);
-  return words.some((word) => HUSS_WORD_VARIANTS.has(word));
+  if (words.some((word) => HUSS_WORD_VARIANTS.has(word))) return true;
+
+  return words.some(
+    (word, index) =>
+      index > 0 &&
+      word === words[index - 1] &&
+      REPEATED_HUSS_WORD_VARIANTS.has(word)
+  );
 }
