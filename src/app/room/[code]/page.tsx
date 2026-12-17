@@ -471,16 +471,21 @@ export default function RoomPage() {
           </span>
         </div>
         <div className="text-xs text-zinc-400">
-          Voice:{" "}
-          {voiceDetected ? (
-            <span className="text-emerald-400">Huss detected</span>
-          ) : localVoiceStatus === "loading" ? (
-            <span className="text-amber-300">Loading local voice model...</span>
-          ) : localVoiceStatus === "ready" ? (
-            <span className="text-emerald-400">Local voice ready</span>
-          ) : (
-            <span>Waiting for “huss”</span>
-          )}
+          <span className="inline-flex items-center gap-2">
+            <span>
+              Voice:{" "}
+              {localVoiceStatus === "loading" ? (
+                <span className="text-amber-300">Loading local voice model...</span>
+              ) : localVoiceStatus === "ready" ? (
+                <span className="text-emerald-400">Local voice ready</span>
+              ) : (
+                <span>Waiting for “huss”</span>
+              )}
+            </span>
+            {voiceDetected && (
+              <span className="font-black text-emerald-400">Huss Detected</span>
+            )}
+          </span>
         </div>
       </header>
 
