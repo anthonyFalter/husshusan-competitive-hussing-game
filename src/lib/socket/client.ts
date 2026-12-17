@@ -157,7 +157,11 @@ class UnifiedMultiplayerClient implements MultiplayerClient {
       return this;
     }
     if (this.socket?.connected) {
-      this.socket.emit(event, ...args);
+      if (event === "huss:telemetry" || event === "video:frame") {
+        this.socket.volatile.emit(event, ...args);
+      } else {
+        this.socket.emit(event, ...args);
+      }
       return this;
     }
     this.pendingEmits.push({ event, args });

@@ -86,9 +86,9 @@ function scheduleRoomBroadcast(io: Server, room: RoomState): void {
   const timer = setTimeout(() => {
     roomBroadcastTimers.delete(room.code);
     if (rooms.get(room.code) === room) {
-      io.to(room.code).emit("room:state", room);
+      io.to(room.code).volatile.emit("room:state", room);
     }
-  }, 50);
+  }, 16);
   roomBroadcastTimers.set(room.code, timer);
 }
 
@@ -399,7 +399,7 @@ app.prepare().then(() => {
       if (!room) return;
       if (!room.players.some((p) => p.id === socket.id)) return;
 
-      socket.to(cleaned).emit("video:frame", {
+      socket.to(cleaned).volatile.emit("video:frame", {
         playerId: socket.id,
         frame: payload.frame,
       });

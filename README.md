@@ -74,6 +74,7 @@ Copy `.env.example` to `.env.local` and adjust values as needed.
 | `ROOM_TOKEN_SECRET` | Reserved secret for future room/session signing |
 
 For an HTTPS deployment, set `NEXT_PUBLIC_SOCKET_URL` to the HTTPS WebSocket origin or leave it empty to use the current browser origin.
+Match telemetry and camera previews are relayed through the Socket.IO host, so host the server in a region close to both players to minimize network round-trip time.
 
 ## Production
 
