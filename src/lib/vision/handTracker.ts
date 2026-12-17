@@ -16,11 +16,14 @@ const REVERSAL_WINDOW_MS = 1200;
 const MAX_REVERSAL_AGE_MS = 700;
 const MIN_REVERSAL_INTERVAL_MS = 120;
 const MIN_HAND_CONFIDENCE = 0.5;
+const DETECTION_INTERVAL_MS = 100;
 
 export class HussHandTracker {
   private landmarker: HandLandmarker | null = null;
   private readonly motionByHand = new Map<string, HandMotionState>();
   private readonly reversalTimes: number[] = [];
+  private lastDetectionAtMs = Number.NEGATIVE_INFINITY;
+  private lastIntensity = 0;
 
   async init(): Promise<void> {
     if (this.landmarker) return;
@@ -55,6 +58,10 @@ export class HussHandTracker {
 
   detectIntensity(video: HTMLVideoElement, timestampMs: number): number {
     if (!this.landmarker || video.readyState < 2) return 0;
+    if (timestampMs - this.lastDetectionAtMs < DETECTION_INTERVAL_MS) {
+      return this.lastIntensity;
+    }
+    this.lastDetectionAtMs = timestampMs;
 
     const result = this.landmarker.detectForVideo(video, timestampMs);
 
@@ -70,7 +77,8 @@ export class HussHandTracker {
       this.updateHandMotion(handId, palmY, timestampMs);
     }
 
-    return this.getIntensity(timestampMs);
+    this.lastIntensity = this.getIntensity(timestampMs);
+    return this.lastIntensity;
   }
 
   dispose(): void {
@@ -78,6 +86,8 @@ export class HussHandTracker {
     this.landmarker = null;
     this.motionByHand.clear();
     this.reversalTimes.length = 0;
+    this.lastDetectionAtMs = Number.NEGATIVE_INFINITY;
+    this.lastIntensity = 0;
   }
 
   private updateHandMotion(handId: string, y: number, timestampMs: number): void {

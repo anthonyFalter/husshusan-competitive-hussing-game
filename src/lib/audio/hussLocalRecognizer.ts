@@ -12,7 +12,7 @@ const SPEECH_HANGOVER_MS = 700;
 const INFERENCE_INTERVAL_MS = 650;
 const DETECTION_DEBOUNCE_MS = 750;
 const HUSS_SIGNAL_WINDOW_MS = 1_500;
-const MODEL_ID = "onnx-community/whisper-base";
+const MODEL_ID = "onnx-community/whisper-tiny";
 const HUSS_WORD_VARIANTS = new Set([
   "huss",
   "hass",
@@ -146,7 +146,7 @@ export class HussLocalRecognizer {
     env.useWasmCache = true;
     if (env.backends.onnx.wasm) {
       env.backends.onnx.wasm.numThreads = 1;
-      env.backends.onnx.wasm.proxy = false;
+      env.backends.onnx.wasm.proxy = true;
     }
 
     const loadAndWarm = async (device: SpeechDevice): Promise<LoadedTranscriber> => {

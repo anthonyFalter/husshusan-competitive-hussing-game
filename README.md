@@ -6,7 +6,7 @@ HussHussan is a real-time browser party game where players compete using microph
 
 - Create or join short-code 1v1 rooms
 - Analyze microphone intensity with the Web Audio API
-- Recognize spoken Huss locally with Whisper
+- Recognize spoken Huss locally with the lightweight Whisper tiny model
 - Track repeated vertical hand movement locally with MediaPipe Hand Landmarker
 - Combine audio and motion into a live Huss Meter
 - Synchronize matches with Socket.IO
@@ -42,7 +42,7 @@ HussHussan is a real-time browser party game where players compete using microph
 
 4. Open `http://localhost:3000` in one browser, create a room, then open the room URL in another browser or device.
 
-Camera and microphone permission prompts must be allowed before a match can collect Huss data. The local Whisper model downloads on first use and runs in the browser; microphone audio is not sent to an ASR service.
+Camera and microphone permission prompts must be allowed before a match can collect Huss data. The local Whisper tiny model downloads on first use and runs in the browser; WASM inference uses a worker to keep the interface responsive, and microphone audio is not sent to an ASR service.
 
 ## Available Scripts
 
